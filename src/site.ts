@@ -83,6 +83,9 @@ export interface SnfPatientSite {
    * ensocare calls it "referralId" (which is per a site referral, multiple sites for the same referral will have different referral IDs,
    * allscripts calls it "connectionId*/
   ehrReferralIdOfSite?: string;
+  /** the change detection state of this site, a string the scraper builds from what the EHR shows (MorCare: format v1).
+   * the server only stores it and compares it by equality, it never parses it. */
+  ehrSiteState?: string;
   srcReadStatus: string;
   responseStatus: string;
   // FK to internal_decline_reasons._id. Null once the reason is cleared or deleted.
