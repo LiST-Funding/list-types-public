@@ -12,11 +12,12 @@ export const MORCARE_EHR_STATUS: StatusesMap = {
 }
 
 // "Final Placement" is the facility the hospital chose: when one facility of a patient has it,
-// every other facility of that patient has "Cancelled".
+// every other facility of that patient has "Cancelled". That "Cancelled" means the facility was not
+// chosen, so it maps to not-selected (the front filters hospital statuses by not-selected, not by cancelled).
 export const MORCARE_HOSPITAL_STATUS: StatusesMap = {
     [ListStatus.Selected]: ["Final Placement"],
-    [ListStatus.NotSelected]: [],
-    [ListStatus.Cancelled]: ["Cancelled"],
+    [ListStatus.NotSelected]: ["Cancelled"],
+    [ListStatus.Cancelled]: [],
     [ListStatus.Closed]: [],
 }
 
