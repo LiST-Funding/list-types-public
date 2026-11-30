@@ -347,7 +347,7 @@ export interface AssessmentResponseMonitoringCheck extends MonitoringCheckBase {
   resolution?: PeriodResolution; // period mode only, required there
   periodCount?: number; // period mode only, required there
   yearMode?: YearMode;
-  recentCount?: number; // recent mode only, 1..ASSESSMENT_RECENT_COUNT_MAX, required there
+  recentCount?: number; // recent mode only, 1..ASSESSMENT_RECENT_COUNT_MAX, required there; newest assessments dated up to today
   validityPeriod?: ValidityPeriod; // both modes
 }
 
