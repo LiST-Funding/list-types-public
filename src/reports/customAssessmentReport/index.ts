@@ -298,11 +298,12 @@ export const MDS_TYPE_LABELS: Record<MdsType, string> = {
   endOfPps: 'End of PPS', discharge: 'Discharge',
 };
 
-// Presence filter: the patient has at least one assessment of a listed type.
+// Presence filter: the patient has at least one assessment of a listed type, dated up to today.
 export interface AssessmentFilter extends PatientFilterBase {
   type: 'assessment';
   descriptions: string[];
   completedOnly?: boolean;
+  mdsTypes?: MdsType[]; // only with MDS_ASSESSMENT_NAME in `descriptions`; absent = every MDS
 }
 
 export interface AssessmentMonitoringCheck extends MonitoringCheckBase {
@@ -315,6 +316,7 @@ export interface AssessmentMonitoringCheck extends MonitoringCheckBase {
   recentCount?: number; // recent mode only, 1..ASSESSMENT_RECENT_COUNT_MAX, required there
   validityPeriod?: ValidityPeriod; // both modes: an assessment older than this reads as outside validity
   mdsTypes?: MdsType[]; // only with MDS_ASSESSMENT_NAME in `descriptions`; absent = every MDS
+  showPlanned?: boolean; // recent mode only: a Planned column with the next In Progress assessment dated after today
 }
 
 // ---------------------------------------------------------------------------
