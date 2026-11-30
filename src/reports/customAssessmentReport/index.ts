@@ -313,7 +313,7 @@ export interface AssessmentMonitoringCheck extends MonitoringCheckBase {
   resolution?: PeriodResolution; // period mode only, required there
   periodCount?: number; // period mode only, required there
   yearMode?: YearMode;
-  recentCount?: number; // recent mode only, 1..ASSESSMENT_RECENT_COUNT_MAX, required there
+  recentCount?: number; // recent mode only, 1..ASSESSMENT_RECENT_COUNT_MAX, required there; newest assessments dated up to today
   validityPeriod?: ValidityPeriod; // both modes: an assessment older than this reads as outside validity
   mdsTypes?: MdsType[]; // only with MDS_ASSESSMENT_NAME in `descriptions`; absent = every MDS
   showPlanned?: boolean; // recent mode only: a Planned column with the next In Progress assessment dated after today
