@@ -284,7 +284,7 @@ export const ASSESSMENT_COLUMN_MODES = ['period', 'recent'] as const;
 export type AssessmentColumnMode = typeof ASSESSMENT_COLUMN_MODES[number];
 export const ASSESSMENT_RECENT_COUNT_MAX = 6;
 
-// In PCC every MDS is the one assessment type of this name; `mdsTypes` narrows a check's rows of it.
+// In PCC every MDS is the one assessment type of this name; `mdsTypes` narrows a check's or a filter's rows of it.
 export const MDS_ASSESSMENT_NAME = 'MDS 3.0';
 export const MDS_TYPES = [
   'tracking', 'admission', 'fiveDay', 'quarterly', 'annual', 'significantChange', 'significantCorrection',
