@@ -60,6 +60,10 @@
       "types": "./dist/reports/referralsSummaryClinical/index.d.ts",
       "default": "./dist/reports/referralsSummaryClinical/index.js"
     },
+    "./reports/referralsSummaryContacts": {
+      "types": "./dist/reports/referralsSummaryContacts/index.d.ts",
+      "default": "./dist/reports/referralsSummaryContacts/index.js"
+    },
     "./settings": {
       "types": "./dist/settings/index.d.ts",
       "default": "./dist/settings/index.js"
@@ -138,6 +142,9 @@
       ],
       "reports/referralsSummaryClinical": [
         "./dist/reports/referralsSummaryClinical/index.d.ts"
+      ],
+      "reports/referralsSummaryContacts": [
+        "./dist/reports/referralsSummaryContacts/index.d.ts"
       ],
       "settings": [
         "./dist/settings/index.d.ts"
