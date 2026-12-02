@@ -46,8 +46,11 @@ export interface NotifyOnCommentPreference {
   delivery: string[];
 }
 
+export type NotifyOnStatusChangePreference = NotifyOnCommentPreference;
+
 export interface UserNotificationPreferences {
   notifyOnComment?: NotifyOnCommentPreference;
+  notifyOnStatusChange?: NotifyOnStatusChangePreference;
 }
 
 export interface UiSettings {

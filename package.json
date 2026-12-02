@@ -1,6 +1,6 @@
 {
   "name": "list-types-public",
-  "version": "1.1.157",
+  "version": "1.1.159",
   "description": "",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
@@ -59,6 +59,10 @@
     "./reports/referralsSummaryClinical": {
       "types": "./dist/reports/referralsSummaryClinical/index.d.ts",
       "default": "./dist/reports/referralsSummaryClinical/index.js"
+    },
+    "./reports/referralsSummaryContacts": {
+      "types": "./dist/reports/referralsSummaryContacts/index.d.ts",
+      "default": "./dist/reports/referralsSummaryContacts/index.js"
     },
     "./reports/userAnalytics": {
       "types": "./dist/reports/userAnalytics/index.d.ts",
@@ -142,6 +146,9 @@
       ],
       "reports/referralsSummaryClinical": [
         "./dist/reports/referralsSummaryClinical/index.d.ts"
+      ],
+      "reports/referralsSummaryContacts": [
+        "./dist/reports/referralsSummaryContacts/index.d.ts"
       ],
       "reports/userAnalytics": [
         "./dist/reports/userAnalytics/index.d.ts"
