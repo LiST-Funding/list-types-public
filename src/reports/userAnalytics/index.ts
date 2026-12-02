@@ -8,6 +8,27 @@ export type UaMetric = (typeof UA_METRICS)[number];
 
 export const UA_MAX_FACILITY_IDS = 200;
 
+export const UA_ACTIVITY_BUCKETS = ['active', 'low', 'inactive'] as const;
+export type UaActivityBucket = (typeof UA_ACTIVITY_BUCKETS)[number];
+
+export const UA_ACTIVE_MIN_DAYS_FLOOR = 2;
+export const UA_ACTIVE_DAY_SHARE = 1 / 3;
+
+export function uaActiveMinDays(dayCount: number): number {
+  return Math.max(UA_ACTIVE_MIN_DAYS_FLOOR, Math.ceil(dayCount * UA_ACTIVE_DAY_SHARE));
+}
+
+export function uaActivityBucketOf(activeDays: number, activeMinDays: number): UaActivityBucket {
+  if (activeDays <= 0) return 'inactive';
+  return activeDays >= activeMinDays ? 'active' : 'low';
+}
+
+export const UA_HEATMAP_FIRST_HOUR = 7;
+export const UA_HEATMAP_HOURS = 13;
+
+export type UaDayKey = string;
+export type UaIsoInstant = string;
+
 export interface UaRequestWire {
   period: UaPeriod;
   facilityIds?: number[];
@@ -30,8 +51,8 @@ export interface UaUserRowWire {
   roleNumber: number | null;
   facilityId: number | null;
   facility: string;
-  lastActiveAt: string | null;
-  lastLoginAt: string | null;
+  lastActiveAt: UaIsoInstant | null;
+  lastLoginAt: UaIsoInstant | null;
   activeDays: number;
   metrics: Record<UaMetric, UaCountWire>;
   series: Record<UaMetric, number[]>;
@@ -41,14 +62,15 @@ export interface UaUserRowWire {
 
 export interface UaResponseWire {
   period: UaPeriod;
-  collectingSince: string;
-  days: string[];
-  previousDays: string[];
+  collectingSince: UaDayKey;
+  days: UaDayKey[];
+  previousDays: UaDayKey[];
   totals: Record<UaMetric, UaCountWire>;
   series: Record<UaMetric, { current: number[]; previous: number[] }>;
   medianResponseMs: UaMedianWire;
   heatmaps: { messagesByWeekdayHour: number[][]; eligibilityByDay: number[] };
-  activeDaysBuckets: { active: number; low: number; inactive: number };
+  activeMinDays: number;
+  activeDaysBuckets: Record<UaActivityBucket, number>;
   cortexAdoption: { users: number; of: number };
   notifications: { emailPerUserPerDay: number; smsPerUserPerDay: number };
   rows: UaUserRowWire[];
