@@ -27,6 +27,7 @@ export interface UaUserRowWire {
   userId: string;
   name: string;
   role: string;
+  roleNumber: number | null;
   facilityId: number | null;
   facility: string;
   lastActiveAt: string | null;
