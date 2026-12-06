@@ -284,11 +284,26 @@ export const ASSESSMENT_COLUMN_MODES = ['period', 'recent'] as const;
 export type AssessmentColumnMode = typeof ASSESSMENT_COLUMN_MODES[number];
 export const ASSESSMENT_RECENT_COUNT_MAX = 6;
 
-// Presence filter: the patient has at least one assessment of a listed type.
+// In PCC every MDS is the one assessment type of this name; `mdsTypes` narrows a check's or a filter's rows of it.
+export const MDS_ASSESSMENT_NAME = 'MDS 3.0';
+export const MDS_TYPES = [
+  'tracking', 'admission', 'fiveDay', 'quarterly', 'annual', 'significantChange', 'significantCorrection',
+  'interimPayment', 'endOfPps', 'discharge',
+] as const;
+export type MdsType = typeof MDS_TYPES[number];
+// One name per type for the editor and the report cells; no slash, since the cell joins types with " / ".
+export const MDS_TYPE_LABELS: Record<MdsType, string> = {
+  tracking: 'Entry or Death', admission: 'Admission', fiveDay: '5-Day', quarterly: 'Quarterly', annual: 'Annual',
+  significantChange: 'Significant change', significantCorrection: 'Significant correction', interimPayment: 'IPA',
+  endOfPps: 'End of PPS', discharge: 'Discharge',
+};
+
+// Presence filter: the patient has at least one assessment of a listed type, dated up to today.
 export interface AssessmentFilter extends PatientFilterBase {
   type: 'assessment';
   descriptions: string[];
   completedOnly?: boolean;
+  mdsTypes?: MdsType[]; // only with MDS_ASSESSMENT_NAME in `descriptions`; absent = every MDS
 }
 
 export interface AssessmentMonitoringCheck extends MonitoringCheckBase {
@@ -298,8 +313,10 @@ export interface AssessmentMonitoringCheck extends MonitoringCheckBase {
   resolution?: PeriodResolution; // period mode only, required there
   periodCount?: number; // period mode only, required there
   yearMode?: YearMode;
-  recentCount?: number; // recent mode only, 1..ASSESSMENT_RECENT_COUNT_MAX, required there
+  recentCount?: number; // recent mode only, 1..ASSESSMENT_RECENT_COUNT_MAX, required there; newest assessments dated up to today
   validityPeriod?: ValidityPeriod; // both modes: an assessment older than this reads as outside validity
+  mdsTypes?: MdsType[]; // only with MDS_ASSESSMENT_NAME in `descriptions`; absent = every MDS
+  showPlanned?: boolean; // recent mode only: a Planned column with the next In Progress assessment dated after today
 }
 
 // ---------------------------------------------------------------------------
@@ -330,7 +347,7 @@ export interface AssessmentResponseMonitoringCheck extends MonitoringCheckBase {
   resolution?: PeriodResolution; // period mode only, required there
   periodCount?: number; // period mode only, required there
   yearMode?: YearMode;
-  recentCount?: number; // recent mode only, 1..ASSESSMENT_RECENT_COUNT_MAX, required there
+  recentCount?: number; // recent mode only, 1..ASSESSMENT_RECENT_COUNT_MAX, required there; newest assessments dated up to today
   validityPeriod?: ValidityPeriod; // both modes
 }
 
