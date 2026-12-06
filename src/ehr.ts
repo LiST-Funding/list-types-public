@@ -13,5 +13,6 @@ export enum EhrType {
   Ensocare = "EnsoCare",
   EnsocareVA = "EnsoCare VA",
   EpicTanner = "Epic Tanner",
-  MorCare = "MorCare"
+  MorCare = "MorCare",
+  Repisodic = "Repisodic"
 }
