@@ -20,7 +20,8 @@ import type { ExecutingAccountMode } from "../tasks/referralResponse/constants";
 /**
  * Every srcType the registry knows.
  *
- * The first 48 are the union of the two collections. `"Aidin Response"` and
+ * All but two are srcTypes found in the two collections, on dev and on prod
+ * clients. `"Aidin Response"` and
  * `"EnsoCare Response"` are registry-only keys for the referral-response
  * processes: their `ehr_config` docs carry the PARENT system's
  * `config.srcType` (`"Aidin"` / `"EnsoCare"`), so they need a key of their own
@@ -35,17 +36,22 @@ export type SrcType =
   | "EnsoCare"
   | "EnsoCare Response"
   | "Epic Ascension"
+  | "Epic Aspirus"
   | "Epic Atlantic"
   | "Epic Boston Medical Center"
   | "Epic EMR Link"
+  | "Epic Emplify"
   | "Epic Hackensack"
   | "Epic Hartford"
   | "Epic HealthEConnection"
+  | "Epic Hospital Sisters"
+  | "Epic Inspira"
   | "Epic Kettering"
   | "Epic Middlesex"
   | "Epic Mountainside"
   | "Epic OSU"
   | "Epic OhioHealth"
+  | "Epic PennState"
   | "Epic Piedmont"
   | "Epic Premier Health"
   | "Epic Princton"
@@ -55,10 +61,10 @@ export type SrcType =
   | "Epic Select"
   | "Epic Sentara"
   | "Epic Southcoast"
-  | "Epic St. Elizabeth"
+  | "Epic St Elizabeth"
   | "Epic Tanner"
   | "Epic TriHealth"
-  | "Epic Trinity CT"
+  | "Epic Trinity"
   | "Epic UC Health"
   | "Epic UCCON"
   | "Epic UMMS"
@@ -69,10 +75,12 @@ export type SrcType =
   | "Epic Virtua"
   | "Epic WellStar"
   | "Epic Yale"
+  | "Epic ePartner"
   | "Incoming Faxes"
   | "Manual Referral"
   | "Lawrence General"
   | "Milford Regional"
+  | "MorCare"
   | "Steward"
   | "Navi"
   | "Repisodic"
@@ -80,17 +88,22 @@ export type SrcType =
 ;
 
 /**
- * Body of `ehr_config.config` for a scraper config, as it appears across all 43
+ * Body of `ehr_config.config` for a scraper config, as it appears across all 50
  * of them.
  *
  * Reuses {@link EpicEhrConfig} — the Epic-shaped fields (`reportType`,
  * `markAsUnReadId`, `responseIsFrom*`) are present on non-Epic systems too
  * (Aidin, 4NEXT, Repisodic ...), so the Epic interface is the accurate
- * superset. Only `requestType` is loosened: it is absent on 1 of the 43.
+ * superset. Only `requestType` is loosened: it is absent on 1 of the 50.
+ * The optional fields below are set by a few systems only.
  */
 export interface EhrConfigBody extends Omit<EpicEhrConfig, "requestType"> {
-  /** absent on 1 of the 43 preset configs */
+  /** absent on 1 of the 50 preset configs */
   requestType?: string;
+  /** "controlled by user" remote-control flag set from the EHR config screen; read by the scraper */
+  remoteRestartEnabled?: boolean;
+  /** "controlled by user" remote-control flag set from the EHR config screen; read by the scraper */
+  remoteTwoFactorEnabled?: boolean;
 }
 
 /**
