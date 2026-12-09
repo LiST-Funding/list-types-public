@@ -64,6 +64,10 @@
       "types": "./dist/reports/referralsSummaryContacts/index.d.ts",
       "default": "./dist/reports/referralsSummaryContacts/index.js"
     },
+    "./riskLog": {
+      "types": "./dist/riskLog/index.d.ts",
+      "default": "./dist/riskLog/index.js"
+    },
     "./settings": {
       "types": "./dist/settings/index.d.ts",
       "default": "./dist/settings/index.js"
@@ -145,6 +149,9 @@
       ],
       "reports/referralsSummaryContacts": [
         "./dist/reports/referralsSummaryContacts/index.d.ts"
+      ],
+      "riskLog": [
+        "./dist/riskLog/index.d.ts"
       ],
       "settings": [
         "./dist/settings/index.d.ts"

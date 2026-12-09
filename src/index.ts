@@ -19,3 +19,4 @@ export * as reports from './reports/index';
 export * as dashboard from './dashboard/index';
 export * as internalStatusCodes from './tasks/internalStatusCodes/index';
 export * as eligibility from './eligibility/index';
+export * as riskLog from './riskLog/index';
