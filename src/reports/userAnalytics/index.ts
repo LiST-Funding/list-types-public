@@ -3,6 +3,7 @@ export type UaPeriod = (typeof UA_PERIODS)[number];
 
 export const UA_METRICS = [
   'logins', 'pccPushes', 'referralResponses', 'eligibilityChecks', 'cortexQuestions', 'messages', 'notifications', 'dashboardViews',
+  'referralOpens',
 ] as const;
 export type UaMetric = (typeof UA_METRICS)[number];
 
@@ -53,11 +54,33 @@ export interface UaUserRowWire {
   facility: string;
   lastActiveAt: UaIsoInstant | null;
   lastLoginAt: UaIsoInstant | null;
+  lastReferralOpenAt: UaIsoInstant | null;
   activeDays: number;
   metrics: Record<UaMetric, UaCountWire>;
   series: Record<UaMetric, number[]>;
   medianResponseMs: UaMedianWire;
   notificationsByChannel: { email: number; sms: number };
+}
+
+export interface UaBuildingRowWire {
+  facilityId: number;
+  facility: string;
+  pushes: UaCountWire;
+  residents: number;
+  staff: number;
+  lastPushAt: UaIsoInstant | null;
+}
+
+// lastPushAt null = no delivered push in the lookback window.
+export interface UaQuietBuildingWire {
+  facilityId: number;
+  facility: string;
+  lastPushAt: UaIsoInstant | null;
+}
+
+export interface UaBuildingsWire {
+  rows: UaBuildingRowWire[];
+  notSending: UaQuietBuildingWire[];
 }
 
 export interface UaResponseWire {
@@ -74,4 +97,5 @@ export interface UaResponseWire {
   cortexAdoption: { users: number; of: number };
   notifications: { emailPerUserPerDay: number; smsPerUserPerDay: number };
   rows: UaUserRowWire[];
+  buildings: UaBuildingsWire;
 }
