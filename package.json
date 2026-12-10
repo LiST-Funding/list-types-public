@@ -64,6 +64,10 @@
       "types": "./dist/reports/referralsSummaryContacts/index.d.ts",
       "default": "./dist/reports/referralsSummaryContacts/index.js"
     },
+    "./reports/userAnalytics": {
+      "types": "./dist/reports/userAnalytics/index.d.ts",
+      "default": "./dist/reports/userAnalytics/index.js"
+    },
     "./settings": {
       "types": "./dist/settings/index.d.ts",
       "default": "./dist/settings/index.js"
@@ -145,6 +149,9 @@
       ],
       "reports/referralsSummaryContacts": [
         "./dist/reports/referralsSummaryContacts/index.d.ts"
+      ],
+      "reports/userAnalytics": [
+        "./dist/reports/userAnalytics/index.d.ts"
       ],
       "settings": [
         "./dist/settings/index.d.ts"
