@@ -64,6 +64,10 @@
       "types": "./dist/reports/referralsSummaryContacts/index.d.ts",
       "default": "./dist/reports/referralsSummaryContacts/index.js"
     },
+    "./reports/userAnalytics": {
+      "types": "./dist/reports/userAnalytics/index.d.ts",
+      "default": "./dist/reports/userAnalytics/index.js"
+    },
     "./settings": {
       "types": "./dist/settings/index.d.ts",
       "default": "./dist/settings/index.js"
@@ -146,6 +150,9 @@
       "reports/referralsSummaryContacts": [
         "./dist/reports/referralsSummaryContacts/index.d.ts"
       ],
+      "reports/userAnalytics": [
+        "./dist/reports/userAnalytics/index.d.ts"
+      ],
       "settings": [
         "./dist/settings/index.d.ts"
       ],
@@ -182,6 +189,7 @@
     "test": "echo \"Error: no test specified\" && exit 1",
     "check:internalStatusCodes": "ts-node src/tasks/internalStatusCodes/__tests__/registry.check.ts",
     "check:referralsSummaryClinical": "tsc --noEmit --strict --target ES2020 --module commonjs --moduleResolution node --skipLibCheck src/reports/referralsSummaryClinical/__tests__/contract.check.ts",
+    "check:userAnalytics": "ts-node src/reports/userAnalytics/__tests__/contract.check.ts",
     "verify:registry": "node -e \"require('./dist/tasks/internalStatusCodes/index.js')\"",
     "generate-exports": "node scripts/generate-exports.mjs",
     "build": "npm run generate-exports && tsc && npm run verify:registry",

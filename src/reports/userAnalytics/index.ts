@@ -1,0 +1,153 @@
+export const UA_PERIODS = ['7d', '30d', 'mtd'] as const;
+export type UaPeriod = (typeof UA_PERIODS)[number];
+
+export const UA_METRICS = [
+  'logins', 'pccPushes', 'referralResponses', 'eligibilityChecks', 'cortexQuestions', 'messages', 'notifications', 'dashboardViews',
+  'referralOpens',
+] as const;
+export type UaMetric = (typeof UA_METRICS)[number];
+
+// No backfill for these: counts before collectingSince are missing, so their previous-period deltas are not comparable.
+export const UA_LIVE_ONLY_METRICS = ['logins', 'cortexQuestions', 'notifications', 'dashboardViews'] as const satisfies readonly UaMetric[];
+export type UaLiveOnlyMetric = (typeof UA_LIVE_ONLY_METRICS)[number];
+
+export const UA_MAX_FACILITY_IDS = 200;
+
+export const UA_ACTIVITY_BUCKETS = ['active', 'low', 'inactive'] as const;
+export type UaActivityBucket = (typeof UA_ACTIVITY_BUCKETS)[number];
+
+export const UA_ACTIVE_MIN_DAYS_FLOOR = 2;
+export const UA_ACTIVE_DAY_SHARE = 1 / 3;
+
+// Capped at the window length so a one-day window (mtd on the 1st) can still have active users.
+export function uaActiveMinDays(dayCount: number): number {
+  const threshold = Math.max(UA_ACTIVE_MIN_DAYS_FLOOR, Math.ceil(dayCount * UA_ACTIVE_DAY_SHARE));
+  return dayCount >= 1 ? Math.min(dayCount, threshold) : threshold;
+}
+
+export function uaActivityBucketOf(activeDays: number, activeMinDays: number): UaActivityBucket {
+  if (activeDays <= 0) return 'inactive';
+  return activeDays >= activeMinDays ? 'active' : 'low';
+}
+
+export const UA_HEATMAP_WEEKDAYS = 7;
+export const UA_HEATMAP_FIRST_HOUR = 7;
+export const UA_HEATMAP_HOURS = 13;
+
+export const UA_BUILDINGS_LOOKBACK_DAYS = 90;
+
+// America/New_York calendar date, YYYY-MM-DD. Eastern is the product's reporting zone for every region.
+export type UaDayKey = string;
+// UTC ISO-8601 instant.
+export type UaIsoInstant = string;
+
+export interface UaRequestWire {
+  period: UaPeriod;
+  // Omitted or empty = every active facility in the caller's scope; an id outside that scope is a 400 with code UA_FACILITY_OUT_OF_SCOPE.
+  facilityIds?: readonly number[];
+}
+
+export const UA_FACILITY_OUT_OF_SCOPE = 'facility_out_of_scope';
+
+export interface UaErrorWire {
+  error: string;
+  code?: typeof UA_FACILITY_OUT_OF_SCOPE;
+}
+
+export interface UaCountWire {
+  current: number;
+  previous: number;
+}
+
+export interface UaMedianWire {
+  current: number | null;
+  previous: number | null;
+}
+
+export interface UaChannelCountsWire {
+  email: number;
+  sms: number;
+}
+
+export interface UaUserRowWire {
+  userId: string;
+  name: string;
+  role: string;
+  roleNumber: number | null;
+  facilityId: number | null;
+  facility: string;
+  lastActiveAt: UaIsoInstant | null;
+  lastLoginAt: UaIsoInstant | null;
+  lastReferralOpenAt: UaIsoInstant | null;
+  activeDays: number;
+  metrics: Record<UaMetric, UaCountWire>;
+  // Indexed like UaResponseWire.days.
+  series: Record<UaMetric, readonly number[]>;
+  medianResponseMs: UaMedianWire;
+  notificationsByChannel: UaChannelCountsWire;
+}
+
+export interface UaBuildingRowWire {
+  facilityId: number;
+  facility: string;
+  pushes: UaCountWire;
+  residents: number;
+  staff: number;
+  lastPushAt: UaIsoInstant | null;
+}
+
+// lastPushAt null = no delivered push in the last UA_BUILDINGS_LOOKBACK_DAYS days.
+export interface UaQuietBuildingWire {
+  facilityId: number;
+  facility: string;
+  lastPushAt: UaIsoInstant | null;
+}
+
+export interface UaBuildingsWire {
+  rows: readonly UaBuildingRowWire[];
+  notSending: readonly UaQuietBuildingWire[];
+  // true = the buildings reads timed out; rows and notSending are empty, the rest of the response is valid.
+  unavailable?: boolean;
+}
+
+// Both arrays have days.length entries; previous[i] is day i of the previous window, zero-padded past previousDays.length on mtd.
+export interface UaSeriesPairWire {
+  current: readonly number[];
+  previous: readonly number[];
+}
+
+export interface UaHeatmapsWire {
+  // UA_HEATMAP_WEEKDAYS rows, row 0 = Monday; column c = Eastern hour UA_HEATMAP_FIRST_HOUR + c; current window only.
+  messagesByWeekdayHour: readonly (readonly number[])[];
+  // Indexed like days.
+  eligibilityByDay: readonly number[];
+}
+
+export interface UaCortexAdoptionWire {
+  users: number;
+  of: number;
+}
+
+export interface UaNotificationRatesWire {
+  emailPerUserPerDay: number;
+  smsPerUserPerDay: number;
+}
+
+export interface UaResponseWire {
+  period: UaPeriod;
+  // First day with any recorded event; bounds only UA_LIVE_ONLY_METRICS, not the window start.
+  collectingSince: UaDayKey;
+  days: readonly UaDayKey[];
+  // Can be shorter than days on mtd; pair series by days, never by previousDays. totals[m].previous is the authoritative previous total.
+  previousDays: readonly UaDayKey[];
+  totals: Record<UaMetric, UaCountWire>;
+  series: Record<UaMetric, UaSeriesPairWire>;
+  medianResponseMs: UaMedianWire;
+  heatmaps: UaHeatmapsWire;
+  activeMinDays: number;
+  activeDaysBuckets: Record<UaActivityBucket, number>;
+  cortexAdoption: UaCortexAdoptionWire;
+  notifications: UaNotificationRatesWire;
+  rows: readonly UaUserRowWire[];
+  buildings: UaBuildingsWire;
+}
