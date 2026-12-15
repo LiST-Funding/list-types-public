@@ -119,5 +119,6 @@ export type RiskSignalRule = typeof RISK_SIGNAL_RULES[number];
 
 export type RiskFollowUpLineStatus = 'found' | 'missing' | 'notYetDue' | 'confirmed' | 'notApplicable';
 
-export type RiskIncidentStatus = 'draft' | 'submitted' | 'closed' | 'withdrawn';
+// A PCC record waits as `pending` until a person validates it (`submitted`) or says it is not an incident (`dismissed`).
+export type RiskIncidentStatus = 'draft' | 'pending' | 'submitted' | 'closed' | 'withdrawn' | 'dismissed';
 export type RiskIncidentSourceKind = 'entry' | 'pccIncident' | 'pccForm';
