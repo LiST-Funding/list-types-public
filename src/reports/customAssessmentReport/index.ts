@@ -424,4 +424,6 @@ export type MonitoringCheck =
 export interface PatientFilters {
   filters: PatientFilter[];
   operator?: FilterOperator; // defaults to 'or'; AND is reserved for the future
+  // true leaves out patients on bed hold today; absent keeps them, tagged.
+  excludeBedHold?: boolean;
 }
