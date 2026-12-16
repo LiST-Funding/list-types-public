@@ -15,7 +15,7 @@
 export const FILTER_OPERATORS = ['and', 'or'] as const;
 export type FilterOperator = typeof FILTER_OPERATORS[number];
 
-export const FILTER_TYPES = ['census', 'medicationCategory', 'order', 'diagnosis', 'payer', 'pdpm', 'carePlan', 'assessment', 'assessmentResponse', 'advancedDirective', 'bedHold'] as const;
+export const FILTER_TYPES = ['census', 'bedHold', 'medicationCategory', 'order', 'diagnosis', 'payer', 'pdpm', 'carePlan', 'assessment', 'assessmentResponse', 'advancedDirective'] as const;
 export type FilterType = typeof FILTER_TYPES[number];
 
 export const MONITORING_CHECK_TYPES = ['order', 'medication', 'diagnosis', 'payer', 'pdpm', 'carePlan', 'assessment', 'assessmentResponse', 'advancedDirective'] as const;
@@ -415,6 +415,7 @@ export interface AssessmentResponseFilter extends PatientFilterBase {
 
 export type PatientFilter =
   | CensusFilter
+  | BedHoldFilter
   | MedicationCategoryFilter
   | OrderFilter
   | DiagnosisFilter
@@ -423,8 +424,7 @@ export type PatientFilter =
   | CarePlanFilter
   | AssessmentFilter
   | AssessmentResponseFilter
-  | AdvancedDirectiveFilter
-  | BedHoldFilter;
+  | AdvancedDirectiveFilter;
 
 export type MonitoringCheck =
   | OrderMonitoringCheck
