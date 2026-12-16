@@ -56,10 +56,15 @@ export interface CensusFilter extends PatientFilterBase {
 // Bed hold
 // ---------------------------------------------------------------------------
 
-// Leaves out patients the bed board shows on hold today (Hold-Paid or Hold-Unpaid). Alone it means
-// every patient in census who is not on hold; the editor shows it as the bed hold switch, not as a condition.
+// On hold = what the bed board shows today (Hold-Paid or Hold-Unpaid). 'all' keeps everyone,
+// 'holdOnly' keeps only patients on hold, 'notOnHold' leaves them out.
+export const BED_HOLD_MODES = ['all', 'holdOnly', 'notOnHold'] as const;
+export type BedHoldMode = typeof BED_HOLD_MODES[number];
+
+// Alone it applies to every patient in census; the editor shows it as the bed hold switch, not as a condition.
 export interface BedHoldFilter extends PatientFilterBase {
   type: 'bedHold';
+  mode: BedHoldMode;
 }
 
 // ---------------------------------------------------------------------------
