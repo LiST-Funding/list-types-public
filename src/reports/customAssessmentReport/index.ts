@@ -15,7 +15,7 @@
 export const FILTER_OPERATORS = ['and', 'or'] as const;
 export type FilterOperator = typeof FILTER_OPERATORS[number];
 
-export const FILTER_TYPES = ['census', 'medicationCategory', 'order', 'diagnosis', 'payer', 'pdpm', 'carePlan', 'assessment', 'assessmentResponse', 'advancedDirective'] as const;
+export const FILTER_TYPES = ['census', 'bedHold', 'medicationCategory', 'order', 'diagnosis', 'payer', 'pdpm', 'carePlan', 'assessment', 'assessmentResponse', 'advancedDirective'] as const;
 export type FilterType = typeof FILTER_TYPES[number];
 
 export const MONITORING_CHECK_TYPES = ['order', 'medication', 'diagnosis', 'payer', 'pdpm', 'carePlan', 'assessment', 'assessmentResponse', 'advancedDirective'] as const;
@@ -50,6 +50,21 @@ interface MonitoringCheckBase {
 
 export interface CensusFilter extends PatientFilterBase {
   type: 'census';
+}
+
+// ---------------------------------------------------------------------------
+// Bed hold
+// ---------------------------------------------------------------------------
+
+// On hold = what the bed board shows today (Hold-Paid or Hold-Unpaid). 'all' keeps everyone,
+// 'holdOnly' keeps only patients on hold, 'notOnHold' leaves them out.
+export const BED_HOLD_MODES = ['all', 'holdOnly', 'notOnHold'] as const;
+export type BedHoldMode = typeof BED_HOLD_MODES[number];
+
+// Alone it applies to every patient in census; the editor shows it as the bed hold switch, not as a condition.
+export interface BedHoldFilter extends PatientFilterBase {
+  type: 'bedHold';
+  mode: BedHoldMode;
 }
 
 // ---------------------------------------------------------------------------
@@ -400,6 +415,7 @@ export interface AssessmentResponseFilter extends PatientFilterBase {
 
 export type PatientFilter =
   | CensusFilter
+  | BedHoldFilter
   | MedicationCategoryFilter
   | OrderFilter
   | DiagnosisFilter
@@ -424,6 +440,4 @@ export type MonitoringCheck =
 export interface PatientFilters {
   filters: PatientFilter[];
   operator?: FilterOperator; // defaults to 'or'; AND is reserved for the future
-  // true leaves out patients on bed hold today; absent keeps them, tagged.
-  excludeBedHold?: boolean;
 }
