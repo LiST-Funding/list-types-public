@@ -15,7 +15,7 @@
 export const FILTER_OPERATORS = ['and', 'or'] as const;
 export type FilterOperator = typeof FILTER_OPERATORS[number];
 
-export const FILTER_TYPES = ['census', 'medicationCategory', 'order', 'diagnosis', 'payer', 'pdpm', 'carePlan', 'assessment', 'assessmentResponse', 'advancedDirective'] as const;
+export const FILTER_TYPES = ['census', 'medicationCategory', 'order', 'diagnosis', 'payer', 'pdpm', 'carePlan', 'assessment', 'assessmentResponse', 'advancedDirective', 'notOnBedHold'] as const;
 export type FilterType = typeof FILTER_TYPES[number];
 
 export const MONITORING_CHECK_TYPES = ['order', 'medication', 'diagnosis', 'payer', 'pdpm', 'carePlan', 'assessment', 'assessmentResponse', 'advancedDirective'] as const;
@@ -50,6 +50,16 @@ interface MonitoringCheckBase {
 
 export interface CensusFilter extends PatientFilterBase {
   type: 'census';
+}
+
+// ---------------------------------------------------------------------------
+// Not on bed hold
+// ---------------------------------------------------------------------------
+
+// Leaves out patients the bed board shows on hold today (Hold-Paid or Hold-Unpaid). Alone it means
+// every patient in census who is not on hold; the editor shows it as the bed hold switch, not as a condition.
+export interface NotOnBedHoldFilter extends PatientFilterBase {
+  type: 'notOnBedHold';
 }
 
 // ---------------------------------------------------------------------------
@@ -408,7 +418,8 @@ export type PatientFilter =
   | CarePlanFilter
   | AssessmentFilter
   | AssessmentResponseFilter
-  | AdvancedDirectiveFilter;
+  | AdvancedDirectiveFilter
+  | NotOnBedHoldFilter;
 
 export type MonitoringCheck =
   | OrderMonitoringCheck
@@ -424,6 +435,4 @@ export type MonitoringCheck =
 export interface PatientFilters {
   filters: PatientFilter[];
   operator?: FilterOperator; // defaults to 'or'; AND is reserved for the future
-  // true leaves out patients on bed hold today; absent keeps them, tagged.
-  excludeBedHold?: boolean;
 }
