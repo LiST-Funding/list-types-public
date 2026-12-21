@@ -2,8 +2,12 @@
 import {
   UA_LIVE_ONLY_METRICS,
   UA_METRICS,
+  UA_UNSPECIFIED,
   UaActivityBucket,
+  UaBreakdownsWire,
   UaBuildingsWire,
+  UaCortexContext,
+  UaDashboardId,
   UaErrorWire,
   UaLiveOnlyMetric,
   UaMetric,
@@ -23,6 +27,8 @@ assertType<Equal<UaMetric,
   'logins' | 'pccPushes' | 'referralResponses' | 'eligibilityChecks' | 'cortexQuestions' | 'messages' | 'notifications'
   | 'dashboardViews' | 'referralOpens'>>();
 assertType<Equal<UaLiveOnlyMetric, 'logins' | 'cortexQuestions' | 'notifications' | 'dashboardViews'>>();
+assertType<Equal<UaCortexContext, 'referral' | 'pdpm' | 'pre_auth' | 'report_builder'>>();
+assertType<Equal<UaDashboardId, 'manager' | 'kpi' | 'complai' | 'mds' | 'corporate_overview' | 'bed_board' | 'trends' | 'kpis'>>();
 
 const selectedFacilities: ReadonlyArray<number> = [1, 2];
 export const readonlyRequest: UaRequestWire = { period: '30d', facilityIds: selectedFacilities };
@@ -33,6 +39,12 @@ export const builtPair: UaSeriesPairWire = { current: mutableSeries, previous: m
 export const unavailableBuildings: UaBuildingsWire = { rows: [], notSending: [], unavailable: true };
 export const outOfScope: UaErrorWire = { error: 'No access to facility', code: 'facility_out_of_scope' };
 
+export const partialBreakdowns: UaBreakdownsWire = {
+  cortexByContext: { pdpm: { current: 1, previous: 0 }, [UA_UNSPECIFIED]: { current: 2, previous: 3 } },
+  dashboardsById: {},
+};
+// @ts-expect-error cortex context is a closed union
+export const badContext: UaBreakdownsWire = { cortexByContext: { complai: { current: 1, previous: 0 } }, dashboardsById: {} };
 // @ts-expect-error period is a closed union
 export const badPeriod: UaRequestWire = { period: '90d' };
 // @ts-expect-error error code is a closed literal

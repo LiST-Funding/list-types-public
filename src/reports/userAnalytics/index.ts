@@ -69,6 +69,21 @@ export interface UaChannelCountsWire {
   sms: number;
 }
 
+export const UA_CORTEX_CONTEXTS = ['referral', 'pdpm', 'pre_auth', 'report_builder'] as const;
+export type UaCortexContext = (typeof UA_CORTEX_CONTEXTS)[number];
+
+export const UA_DASHBOARD_IDS = ['manager', 'kpi', 'complai', 'mds', 'corporate_overview', 'bed_board', 'trends', 'kpis'] as const;
+export type UaDashboardId = (typeof UA_DASHBOARD_IDS)[number];
+
+// Events recorded before the split carry no context or dashboard id.
+export const UA_UNSPECIFIED = 'unspecified';
+
+// A missing key is zero. Each map sums to its metric: cortexByContext to cortexQuestions, dashboardsById to dashboardViews.
+export interface UaBreakdownsWire {
+  cortexByContext: Partial<Record<UaCortexContext | typeof UA_UNSPECIFIED, UaCountWire>>;
+  dashboardsById: Partial<Record<UaDashboardId | typeof UA_UNSPECIFIED, UaCountWire>>;
+}
+
 export interface UaUserRowWire {
   userId: string;
   name: string;
@@ -85,6 +100,8 @@ export interface UaUserRowWire {
   series: Record<UaMetric, readonly number[]>;
   medianResponseMs: UaMedianWire;
   notificationsByChannel: UaChannelCountsWire;
+  // Absent from a server older than the split.
+  breakdowns?: UaBreakdownsWire;
 }
 
 export interface UaBuildingRowWire {
@@ -148,6 +165,8 @@ export interface UaResponseWire {
   activeDaysBuckets: Record<UaActivityBucket, number>;
   cortexAdoption: UaCortexAdoptionWire;
   notifications: UaNotificationRatesWire;
+  // Absent from a server older than the split.
+  breakdowns?: UaBreakdownsWire;
   rows: readonly UaUserRowWire[];
   buildings: UaBuildingsWire;
 }
