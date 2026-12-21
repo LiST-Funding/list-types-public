@@ -74,7 +74,7 @@ equal(uaActivityBucketOf(1, 1), 'active', 'one active day on a one-day window');
 equal(uaActivityBucketOf(2, 3), 'low', 'below threshold');
 equal(uaActivityBucketOf(3, 3), 'active', 'at threshold');
 
-equal(UA_METRICS.join(','), 'logins,pccPushes,referralResponses,eligibilityChecks,cortexQuestions,messages,notifications,dashboardViews,referralOpens', 'card order');
+equal(UA_METRICS.join(','), 'logins,pccPushes,referralResponses,eligibilityChecks,cortexQuestions,messages,notifications,dashboardViews,referralOpens,reportRuns,reportExports,dischargePlanUpdates,pdpmCaseOpens', 'card order');
 equal(UA_LIVE_ONLY_METRICS.every((m) => (UA_METRICS as readonly string[]).includes(m)), true, 'live-only metrics are metrics');
 
 equal([141, 142, 144, 133, 136, 132, 151, 152].map(uaRoleGroupOf).join(','), 'admissions,admissions,clinical,clinical,mds,mds,management,management', 'role groups');

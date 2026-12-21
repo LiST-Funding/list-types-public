@@ -8,12 +8,14 @@ export type UaPeriod = (typeof UA_PERIODS)[number];
 
 export const UA_METRICS = [
   'logins', 'pccPushes', 'referralResponses', 'eligibilityChecks', 'cortexQuestions', 'messages', 'notifications', 'dashboardViews',
-  'referralOpens',
+  'referralOpens', 'reportRuns', 'reportExports', 'dischargePlanUpdates', 'pdpmCaseOpens',
 ] as const;
 export type UaMetric = (typeof UA_METRICS)[number];
 
 // No backfill for these: counts before collectingSince are missing, so their previous-period deltas are not comparable.
-export const UA_LIVE_ONLY_METRICS = ['logins', 'cortexQuestions', 'notifications', 'dashboardViews'] as const satisfies readonly UaMetric[];
+export const UA_LIVE_ONLY_METRICS = [
+  'logins', 'cortexQuestions', 'notifications', 'dashboardViews', 'reportRuns', 'reportExports', 'dischargePlanUpdates', 'pdpmCaseOpens',
+] as const satisfies readonly UaMetric[];
 export type UaLiveOnlyMetric = (typeof UA_LIVE_ONLY_METRICS)[number];
 
 export const UA_MAX_FACILITY_IDS = 200;
