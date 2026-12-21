@@ -311,26 +311,30 @@ export interface ProgressNoteMonitoringCheck extends MonitoringCheckBase {
 
 export const VALUE_RULE_OPERATORS = ['gt', 'gte', 'lt', 'lte', 'eq', 'between', 'outside'] as const;
 export type ValueRuleOperator = typeof VALUE_RULE_OPERATORS[number];
-export const BP_PARTS = ['systolic', 'diastolic'] as const;
-export type BpPart = typeof BP_PARTS[number];
 
 // A limit on the newest value. between / outside take `value` to `value2`, both ends inclusive.
-// `bpPart` picks the blood pressure number; every other vital and lab test ignores it.
 export interface ValueRule {
   operator: ValueRuleOperator;
   value: number;
   value2?: number;
-  bpPart?: BpPart;
 }
 
 // ---------------------------------------------------------------------------
 // Vitals
 // ---------------------------------------------------------------------------
 
+export const BP_PARTS = ['systolic', 'diastolic'] as const;
+export type BpPart = typeof BP_PARTS[number];
+
+// Blood pressure holds two numbers; `bpPart` picks the one the rule compares. Other vital types ignore it.
+export interface VitalValueRule extends ValueRule {
+  bpPart?: BpPart;
+}
+
 // One PCC vital type. With `valueRules`, the newest reading counts when it meets any of them.
 export interface VitalTypeEntry {
   stdVitalsId: number;
-  valueRules?: ValueRule[];
+  valueRules?: VitalValueRule[];
 }
 
 // Several vital types in one patient group condition, joined by `operator` (absent reads as 'or').
