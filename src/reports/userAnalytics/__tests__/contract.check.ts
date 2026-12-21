@@ -12,6 +12,8 @@ import {
   UaLiveOnlyMetric,
   UaMetric,
   UaPeriod,
+  UA_ROLE_GROUPS,
+  uaRoleGroupOf,
   UaRequestWire,
   UaSeriesPairWire,
   uaActiveMinDays,
@@ -74,6 +76,10 @@ equal(uaActivityBucketOf(3, 3), 'active', 'at threshold');
 
 equal(UA_METRICS.join(','), 'logins,pccPushes,referralResponses,eligibilityChecks,cortexQuestions,messages,notifications,dashboardViews,referralOpens', 'card order');
 equal(UA_LIVE_ONLY_METRICS.every((m) => (UA_METRICS as readonly string[]).includes(m)), true, 'live-only metrics are metrics');
+
+equal([141, 142, 144, 133, 136, 132, 151, 152].map(uaRoleGroupOf).join(','), 'admissions,admissions,clinical,clinical,mds,mds,management,management', 'role groups');
+equal([177, 131, null, undefined].map(uaRoleGroupOf).join(','), 'other,other,other,other', 'roles outside the named groups');
+equal(UA_ROLE_GROUPS.includes(uaRoleGroupOf(701)), true, 'every role lands in a listed group');
 
 if (failures > 0) {
   console.error(`${failures} userAnalytics contract check(s) failed`);

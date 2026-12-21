@@ -1,3 +1,8 @@
+import {
+  ROLE_NUMBER_ADMINISTRATOR, ROLE_NUMBER_CI, ROLE_NUMBER_CI_MANAGER, ROLE_NUMBER_CLINICAL, ROLE_NUMBER_CLINICAL_CI, ROLE_NUMBER_CLINICAL_MANAGER,
+  ROLE_NUMBER_MDS_COORDINATOR, ROLE_NUMBER_MDS_NURSE, ROLE_NUMBER_MDS_REGIONAL, ROLE_NUMBER_SOCIAL_WORKER, ROLE_NUMBER_TRIPLE_CHECK,
+} from '../../user/roles.helper';
+
 export const UA_PERIODS = ['7d', '30d', 'mtd'] as const;
 export type UaPeriod = (typeof UA_PERIODS)[number];
 
@@ -45,6 +50,28 @@ export interface UaRequestWire {
   period: UaPeriod;
   // Omitted or empty = every active facility in the caller's scope; an id outside that scope is a 400 with code UA_FACILITY_OUT_OF_SCOPE.
   facilityIds?: readonly number[];
+  // Omitted or empty = every role. Totals, series and rows all cover only the users in these groups.
+  roleGroups?: readonly UaRoleGroup[];
+}
+
+export const UA_ROLE_GROUPS = ['admissions', 'clinical', 'mds', 'management', 'other'] as const;
+export type UaRoleGroup = (typeof UA_ROLE_GROUPS)[number];
+
+const UA_ROLE_GROUP_ROLES: Record<Exclude<UaRoleGroup, 'other'>, readonly number[]> = {
+  admissions: [ROLE_NUMBER_CI, ROLE_NUMBER_CLINICAL_CI],
+  clinical: [ROLE_NUMBER_CLINICAL, ROLE_NUMBER_CLINICAL_MANAGER, ROLE_NUMBER_SOCIAL_WORKER],
+  mds: [ROLE_NUMBER_TRIPLE_CHECK, ROLE_NUMBER_MDS_REGIONAL, ROLE_NUMBER_MDS_NURSE, ROLE_NUMBER_MDS_COORDINATOR],
+  management: [ROLE_NUMBER_ADMINISTRATOR, ROLE_NUMBER_CI_MANAGER],
+};
+
+// Every role outside the four named groups (admins, Minimal CI, no role) is 'other', so all five groups together are everyone.
+export function uaRoleGroupOf(roleNumber: number | null | undefined): UaRoleGroup {
+  if (roleNumber == null) return 'other';
+  if (UA_ROLE_GROUP_ROLES.admissions.includes(roleNumber)) return 'admissions';
+  if (UA_ROLE_GROUP_ROLES.clinical.includes(roleNumber)) return 'clinical';
+  if (UA_ROLE_GROUP_ROLES.mds.includes(roleNumber)) return 'mds';
+  if (UA_ROLE_GROUP_ROLES.management.includes(roleNumber)) return 'management';
+  return 'other';
 }
 
 export const UA_FACILITY_OUT_OF_SCOPE = 'facility_out_of_scope';
