@@ -290,16 +290,16 @@ export interface ProgressNoteEntry {
   noteType: string; // PCC note type name, matched trimmed and case-insensitive
 }
 
-// A completed note of any entry's type in the lookback. With `words`, only notes whose text holds
-// them (quoted = the phrase, unquoted = all the words, as in descriptions). Entries combine with OR.
-export interface ProgressNoteMonitoringCheck extends MonitoringCheckBase {
+// Patients with a completed note of any entry's type in the lookback (required). With `words`, only notes
+// whose text holds them (quoted = the phrase, unquoted = all the words, as in descriptions).
+export interface ProgressNoteFilter extends PatientFilterBase {
   type: 'progressNote';
   entries: ProgressNoteEntry[];
   words?: string;
 }
 
-// Patients with such a note in the lookback (required).
-export interface ProgressNoteFilter extends PatientFilterBase {
+// The same notes as the filter, read per patient for the cell.
+export interface ProgressNoteMonitoringCheck extends MonitoringCheckBase {
   type: 'progressNote';
   entries: ProgressNoteEntry[];
   words?: string;
@@ -333,18 +333,18 @@ export interface VitalTypeEntry {
   valueRules?: ValueRule[];
 }
 
-// The newest reading of the type in the lookback; with rules, the cell is colored by them.
-export interface VitalsMonitoringCheck extends MonitoringCheckBase {
-  type: 'vitals';
-  vitalType: VitalTypeEntry;
-}
-
 // Several vital types in one patient group condition, joined by `operator` (absent reads as 'or').
 // A patient meets a row when their newest reading of that type in the lookback (required) meets one of its rules.
 export interface VitalsFilter extends PatientFilterBase {
   type: 'vitals';
   entries: VitalTypeEntry[];
   operator?: FilterOperator;
+}
+
+// The newest reading of the type in the lookback; with rules, the cell is colored by them.
+export interface VitalsMonitoringCheck extends MonitoringCheckBase {
+  type: 'vitals';
+  vitalType: VitalTypeEntry;
 }
 
 // ---------------------------------------------------------------------------
@@ -358,18 +358,18 @@ export interface LabTestEntry {
   valueRules?: ValueRule[];
 }
 
-// The newest result of the test in the lookback; with rules, the cell is colored by them.
-export interface LabResultMonitoringCheck extends MonitoringCheckBase {
-  type: 'labResult';
-  labTest: LabTestEntry;
-}
-
 // Several lab tests in one patient group condition, joined by `operator` (absent reads as 'or').
 // A patient meets a row when their newest result of that test in the lookback (required) meets one of its rules.
 export interface LabResultFilter extends PatientFilterBase {
   type: 'labResult';
   entries: LabTestEntry[];
   operator?: FilterOperator;
+}
+
+// The newest result of the test in the lookback; with rules, the cell is colored by them.
+export interface LabResultMonitoringCheck extends MonitoringCheckBase {
+  type: 'labResult';
+  labTest: LabTestEntry;
 }
 
 // ---------------------------------------------------------------------------
