@@ -56,24 +56,24 @@ export interface UaRequestWire {
   roleGroups?: readonly UaRoleGroup[];
 }
 
-export const UA_ROLE_GROUPS = ['admissions', 'clinical', 'mds', 'management', 'other'] as const;
+export const UA_ROLE_GROUPS = ['admissions', 'clinical', 'mds', 'management'] as const;
 export type UaRoleGroup = (typeof UA_ROLE_GROUPS)[number];
 
-const UA_ROLE_GROUP_ROLES: Record<Exclude<UaRoleGroup, 'other'>, readonly number[]> = {
+const UA_ROLE_GROUP_ROLES: Record<UaRoleGroup, readonly number[]> = {
   admissions: [ROLE_NUMBER_CI, ROLE_NUMBER_CLINICAL_CI],
   clinical: [ROLE_NUMBER_CLINICAL, ROLE_NUMBER_CLINICAL_MANAGER, ROLE_NUMBER_SOCIAL_WORKER],
   mds: [ROLE_NUMBER_TRIPLE_CHECK, ROLE_NUMBER_MDS_REGIONAL, ROLE_NUMBER_MDS_NURSE, ROLE_NUMBER_MDS_COORDINATOR],
   management: [ROLE_NUMBER_ADMINISTRATOR, ROLE_NUMBER_CI_MANAGER],
 };
 
-// Every role outside the four named groups (admins, Minimal CI, no role) is 'other', so all five groups together are everyone.
-export function uaRoleGroupOf(roleNumber: number | null | undefined): UaRoleGroup {
-  if (roleNumber == null) return 'other';
+// null = outside every group (admins, Minimal CI, no role); the screen never lists those users.
+export function uaRoleGroupOf(roleNumber: number | null | undefined): UaRoleGroup | null {
+  if (roleNumber == null) return null;
   if (UA_ROLE_GROUP_ROLES.admissions.includes(roleNumber)) return 'admissions';
   if (UA_ROLE_GROUP_ROLES.clinical.includes(roleNumber)) return 'clinical';
   if (UA_ROLE_GROUP_ROLES.mds.includes(roleNumber)) return 'mds';
   if (UA_ROLE_GROUP_ROLES.management.includes(roleNumber)) return 'management';
-  return 'other';
+  return null;
 }
 
 export const UA_FACILITY_OUT_OF_SCOPE = 'facility_out_of_scope';
@@ -101,7 +101,7 @@ export interface UaChannelCountsWire {
 export const UA_CORTEX_CONTEXTS = ['referral', 'pdpm', 'pre_auth', 'report_builder'] as const;
 export type UaCortexContext = (typeof UA_CORTEX_CONTEXTS)[number];
 
-export const UA_DASHBOARD_IDS = ['manager', 'kpi', 'complai', 'mds', 'corporate_overview', 'bed_board', 'trends', 'kpis'] as const;
+export const UA_DASHBOARD_IDS = ['manager', 'kpi', 'complai', 'mds', 'corporate_overview', 'bed_board', 'trends', 'kpi_reports'] as const;
 export type UaDashboardId = (typeof UA_DASHBOARD_IDS)[number];
 
 // Events recorded before the split carry no context or dashboard id.
@@ -183,6 +183,10 @@ export interface UaResponseWire {
   period: UaPeriod;
   // First day with any recorded event; bounds only UA_LIVE_ONLY_METRICS, not the window start.
   collectingSince: UaDayKey;
+  // First day each live-only metric was recorded in its current shape; a missing key falls back to collectingSince.
+  collectingSinceByMetric?: Partial<Record<UaLiveOnlyMetric, UaDayKey>>;
+  // The role groups that filtered this response; empty = every role. Absent from a server older than the filter.
+  roleGroups?: readonly UaRoleGroup[];
   days: readonly UaDayKey[];
   // Can be shorter than days on mtd; pair series by days, never by previousDays. totals[m].previous is the authoritative previous total.
   previousDays: readonly UaDayKey[];

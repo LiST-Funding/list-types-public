@@ -15,6 +15,7 @@ import {
   UA_ROLE_GROUPS,
   uaRoleGroupOf,
   UaRequestWire,
+  UaResponseWire,
   UaSeriesPairWire,
   uaActiveMinDays,
   uaActivityBucketOf,
@@ -31,7 +32,9 @@ assertType<Equal<UaMetric,
 assertType<Equal<UaLiveOnlyMetric,
   'logins' | 'cortexQuestions' | 'notifications' | 'dashboardViews' | 'reportRuns' | 'reportExports' | 'dischargePlanUpdates' | 'pdpmCaseOpens'>>();
 assertType<Equal<UaCortexContext, 'referral' | 'pdpm' | 'pre_auth' | 'report_builder'>>();
-assertType<Equal<UaDashboardId, 'manager' | 'kpi' | 'complai' | 'mds' | 'corporate_overview' | 'bed_board' | 'trends' | 'kpis'>>();
+assertType<Equal<UaDashboardId, 'manager' | 'kpi' | 'complai' | 'mds' | 'corporate_overview' | 'bed_board' | 'trends' | 'kpi_reports'>>();
+assertType<Equal<UaResponseWire['collectingSinceByMetric'], Partial<Record<UaLiveOnlyMetric, string>> | undefined>>();
+assertType<Equal<UaResponseWire['roleGroups'], readonly ('admissions' | 'clinical' | 'mds' | 'management')[] | undefined>>();
 
 const selectedFacilities: ReadonlyArray<number> = [1, 2];
 export const readonlyRequest: UaRequestWire = { period: '30d', facilityIds: selectedFacilities };
@@ -48,6 +51,10 @@ export const partialBreakdowns: UaBreakdownsWire = {
 };
 // @ts-expect-error cortex context is a closed union
 export const badContext: UaBreakdownsWire = { cortexByContext: { complai: { current: 1, previous: 0 } }, dashboardsById: {} };
+// @ts-expect-error only live-only metrics carry their own start day
+export const badSince: UaResponseWire['collectingSinceByMetric'] = { messages: '2026-12-01' };
+// @ts-expect-error 'other' is not a selectable group
+export const badGroup: UaRequestWire = { period: '7d', roleGroups: ['other'] };
 // @ts-expect-error period is a closed union
 export const badPeriod: UaRequestWire = { period: '90d' };
 // @ts-expect-error error code is a closed literal
@@ -78,9 +85,10 @@ equal(uaActivityBucketOf(3, 3), 'active', 'at threshold');
 equal(UA_METRICS.join(','), 'logins,pccPushes,referralResponses,eligibilityChecks,cortexQuestions,messages,notifications,dashboardViews,referralOpens,reportRuns,reportExports,dischargePlanUpdates,pdpmCaseOpens', 'card order');
 equal(UA_LIVE_ONLY_METRICS.every((m) => (UA_METRICS as readonly string[]).includes(m)), true, 'live-only metrics are metrics');
 
-equal([141, 142, 144, 133, 136, 132, 151, 152].map(uaRoleGroupOf).join(','), 'admissions,admissions,clinical,clinical,mds,mds,management,management', 'role groups');
-equal([177, 131, null, undefined].map(uaRoleGroupOf).join(','), 'other,other,other,other', 'roles outside the named groups');
-equal(UA_ROLE_GROUPS.includes(uaRoleGroupOf(701)), true, 'every role lands in a listed group');
+equal([141, 142, 144, 145, 133, 132, 134, 135, 136, 151, 152].map(uaRoleGroupOf).join(','),
+  'admissions,admissions,clinical,clinical,clinical,mds,mds,mds,mds,management,management', 'role groups');
+equal([177, 131, null, undefined].map(uaRoleGroupOf).every((group) => group === null), true, 'roles outside the named groups');
+equal(UA_ROLE_GROUPS.join(','), 'admissions,clinical,mds,management', 'selectable groups');
 
 if (failures > 0) {
   console.error(`${failures} userAnalytics contract check(s) failed`);
