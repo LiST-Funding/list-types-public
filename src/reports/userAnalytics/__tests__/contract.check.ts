@@ -27,8 +27,9 @@ assertType<Equal<UaPeriod, '7d' | '30d' | 'mtd'>>();
 assertType<Equal<UaActivityBucket, 'active' | 'low' | 'inactive'>>();
 assertType<Equal<UaMetric,
   'logins' | 'pccPushes' | 'referralResponses' | 'eligibilityChecks' | 'cortexQuestions' | 'messages' | 'notifications'
-  | 'dashboardViews' | 'referralOpens'>>();
-assertType<Equal<UaLiveOnlyMetric, 'logins' | 'cortexQuestions' | 'notifications' | 'dashboardViews'>>();
+  | 'dashboardViews' | 'referralOpens' | 'reportRuns' | 'reportExports' | 'dischargePlanUpdates' | 'pdpmCaseOpens'>>();
+assertType<Equal<UaLiveOnlyMetric,
+  'logins' | 'cortexQuestions' | 'notifications' | 'dashboardViews' | 'reportRuns' | 'reportExports' | 'dischargePlanUpdates' | 'pdpmCaseOpens'>>();
 assertType<Equal<UaCortexContext, 'referral' | 'pdpm' | 'pre_auth' | 'report_builder'>>();
 assertType<Equal<UaDashboardId, 'manager' | 'kpi' | 'complai' | 'mds' | 'corporate_overview' | 'bed_board' | 'trends' | 'kpis'>>();
 
