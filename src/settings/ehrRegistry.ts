@@ -199,4 +199,4 @@ export interface ResponseEhrPreset extends EhrPresetBase {
 
 export type EhrPreset = ScraperEhrPreset | ResponseEhrPreset;
 
-export type EhrPresetRegistry = Record<SrcType, EhrPreset>;
+export type EhrPresetRegistry = { [K in SrcType]: EhrPreset & { srcType: K } };
