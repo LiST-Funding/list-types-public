@@ -15,10 +15,10 @@
 export const FILTER_OPERATORS = ['and', 'or'] as const;
 export type FilterOperator = typeof FILTER_OPERATORS[number];
 
-export const FILTER_TYPES = ['census', 'bedHold', 'medicationCategory', 'order', 'diagnosis', 'payer', 'pdpm', 'carePlan', 'assessment', 'assessmentResponse', 'advancedDirective'] as const;
+export const FILTER_TYPES = ['census', 'bedHold', 'medicationCategory', 'order', 'diagnosis', 'payer', 'pdpm', 'carePlan', 'assessment', 'assessmentResponse', 'advancedDirective', 'progressNote', 'vitals', 'labResult'] as const;
 export type FilterType = typeof FILTER_TYPES[number];
 
-export const MONITORING_CHECK_TYPES = ['order', 'medication', 'diagnosis', 'payer', 'pdpm', 'carePlan', 'assessment', 'assessmentResponse', 'advancedDirective'] as const;
+export const MONITORING_CHECK_TYPES = ['order', 'medication', 'diagnosis', 'payer', 'pdpm', 'carePlan', 'assessment', 'assessmentResponse', 'advancedDirective', 'progressNote', 'vitals', 'labResult'] as const;
 export type MonitoringCheckType = typeof MONITORING_CHECK_TYPES[number];
 
 // Time window: only rows whose start date falls inside it count. Absent means no limit,
@@ -283,6 +283,79 @@ export interface CarePlanMonitoringCheck extends MonitoringCheckBase {
 }
 
 // ---------------------------------------------------------------------------
+// Progress note
+// ---------------------------------------------------------------------------
+
+// A completed note of any of these types (names, matched trimmed and case-insensitive) in the
+// lookback. With `words`, only notes whose text holds them count (same word rules as descriptions).
+export interface ProgressNoteMonitoringCheck extends MonitoringCheckBase {
+  type: 'progressNote';
+  noteTypes: string[];
+  words?: string[];
+}
+
+// Patients with such a note in the lookback (required).
+export interface ProgressNoteFilter extends PatientFilterBase {
+  type: 'progressNote';
+  noteTypes: string[];
+  words?: string[];
+}
+
+// ---------------------------------------------------------------------------
+// Vitals
+// ---------------------------------------------------------------------------
+
+export const VITAL_VALUE_OPERATORS = ['gt', 'gte', 'lt', 'lte', 'eq', 'between', 'outside'] as const;
+export type VitalValueOperator = typeof VITAL_VALUE_OPERATORS[number];
+export const BP_PARTS = ['systolic', 'diastolic'] as const;
+export type BpPart = typeof BP_PARTS[number];
+
+// A limit on the newest reading. between / outside take `value` to `value2`, both ends inclusive.
+// `bpPart` picks the blood pressure number; other types ignore it.
+export interface VitalValueRule {
+  operator: VitalValueOperator;
+  value: number;
+  value2?: number;
+  bpPart?: BpPart;
+}
+
+// The newest reading of one PCC std_vitals_id type in the lookback (`vitalTypes` holds exactly one).
+// With `valueRules`, the cell is colored by whether that reading meets any of them.
+export interface VitalsMonitoringCheck extends MonitoringCheckBase {
+  type: 'vitals';
+  vitalTypes: number[];
+  valueRules?: VitalValueRule[];
+}
+
+// Patients with a reading of one type (`vitalTypes` holds exactly one) in the lookback (required).
+// With `valueRules`, only patients whose newest reading meets any of them.
+export interface VitalsFilter extends PatientFilterBase {
+  type: 'vitals';
+  vitalTypes: number[];
+  valueRules?: VitalValueRule[];
+}
+
+// ---------------------------------------------------------------------------
+// Lab result
+// ---------------------------------------------------------------------------
+
+// The newest result of one lab test, by its PCC test name (`labTests` holds exactly one), in the lookback.
+// With `valueRules`, the cell is colored by whether that result, read as a number, meets any of them.
+export interface LabResultMonitoringCheck extends MonitoringCheckBase {
+  type: 'labResult';
+  labTests: string[];
+  valueRules?: VitalValueRule[];
+}
+
+// Patients with a result of one lab test in the lookback (required).
+// With `valueRules`, only patients whose newest result meets any of them.
+export interface LabResultFilter extends PatientFilterBase {
+  type: 'labResult';
+  labTests: string[];
+  valueRules?: VitalValueRule[];
+}
+
+// ---------------------------------------------------------------------------
 // Assessment
 // ---------------------------------------------------------------------------
 
@@ -424,7 +497,10 @@ export type PatientFilter =
   | CarePlanFilter
   | AssessmentFilter
   | AssessmentResponseFilter
-  | AdvancedDirectiveFilter;
+  | AdvancedDirectiveFilter
+  | ProgressNoteFilter
+  | VitalsFilter
+  | LabResultFilter;
 
 export type MonitoringCheck =
   | OrderMonitoringCheck
@@ -435,7 +511,10 @@ export type MonitoringCheck =
   | CarePlanMonitoringCheck
   | AssessmentMonitoringCheck
   | AssessmentResponseMonitoringCheck
-  | AdvancedDirectiveMonitoringCheck;
+  | AdvancedDirectiveMonitoringCheck
+  | ProgressNoteMonitoringCheck
+  | VitalsMonitoringCheck
+  | LabResultMonitoringCheck;
 
 export interface PatientFilters {
   filters: PatientFilter[];
