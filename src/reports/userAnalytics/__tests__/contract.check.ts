@@ -1,0 +1,70 @@
+// Run with `npm run check:userAnalytics`. Each @ts-expect-error must stay an error: if a shape loosens, the unused directive fails the check.
+import {
+  UA_LIVE_ONLY_METRICS,
+  UA_METRICS,
+  UaActivityBucket,
+  UaBuildingsWire,
+  UaErrorWire,
+  UaLiveOnlyMetric,
+  UaMetric,
+  UaPeriod,
+  UaRequestWire,
+  UaSeriesPairWire,
+  uaActiveMinDays,
+  uaActivityBucketOf,
+} from '../index';
+
+type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
+const assertType = <T extends true>(): T | undefined => undefined;
+
+assertType<Equal<UaPeriod, '7d' | '30d' | 'mtd'>>();
+assertType<Equal<UaActivityBucket, 'active' | 'low' | 'inactive'>>();
+assertType<Equal<UaMetric,
+  'logins' | 'pccPushes' | 'referralResponses' | 'eligibilityChecks' | 'cortexQuestions' | 'messages' | 'notifications'
+  | 'dashboardViews' | 'referralOpens'>>();
+assertType<Equal<UaLiveOnlyMetric, 'logins' | 'cortexQuestions' | 'notifications' | 'dashboardViews'>>();
+
+const selectedFacilities: ReadonlyArray<number> = [1, 2];
+export const readonlyRequest: UaRequestWire = { period: '30d', facilityIds: selectedFacilities };
+
+const mutableSeries: number[] = [0, 1];
+export const builtPair: UaSeriesPairWire = { current: mutableSeries, previous: mutableSeries };
+
+export const unavailableBuildings: UaBuildingsWire = { rows: [], notSending: [], unavailable: true };
+export const outOfScope: UaErrorWire = { error: 'No access to facility', code: 'facility_out_of_scope' };
+
+// @ts-expect-error period is a closed union
+export const badPeriod: UaRequestWire = { period: '90d' };
+// @ts-expect-error error code is a closed literal
+export const badCode: UaErrorWire = { error: 'x', code: 'forbidden' };
+export const frozenPair = (pair: UaSeriesPairWire): void => {
+  // @ts-expect-error wire arrays are readonly
+  pair.current.push(1);
+};
+
+let failures = 0;
+const equal = <T>(actual: T, expected: T, message: string): void => {
+  if (actual === expected) return;
+  failures += 1;
+  console.error(`  FAIL  ${message}: expected ${String(expected)}, got ${String(actual)}`);
+};
+
+equal(uaActiveMinDays(1), 1, 'one-day mtd window');
+equal(uaActiveMinDays(2), 2, 'two-day window');
+equal(uaActiveMinDays(7), 3, '7d');
+equal(uaActiveMinDays(30), 10, '30d');
+equal(uaActiveMinDays(31), 11, '31-day mtd');
+
+equal(uaActivityBucketOf(0, 1), 'inactive', 'zero days is inactive even when threshold is 1');
+equal(uaActivityBucketOf(1, 1), 'active', 'one active day on a one-day window');
+equal(uaActivityBucketOf(2, 3), 'low', 'below threshold');
+equal(uaActivityBucketOf(3, 3), 'active', 'at threshold');
+
+equal(UA_METRICS.join(','), 'logins,pccPushes,referralResponses,eligibilityChecks,cortexQuestions,messages,notifications,dashboardViews,referralOpens', 'card order');
+equal(UA_LIVE_ONLY_METRICS.every((m) => (UA_METRICS as readonly string[]).includes(m)), true, 'live-only metrics are metrics');
+
+if (failures > 0) {
+  console.error(`${failures} userAnalytics contract check(s) failed`);
+  process.exit(1);
+}
+console.log('userAnalytics contract checks passed');

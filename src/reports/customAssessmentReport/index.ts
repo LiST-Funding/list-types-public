@@ -15,19 +15,33 @@
 export const FILTER_OPERATORS = ['and', 'or'] as const;
 export type FilterOperator = typeof FILTER_OPERATORS[number];
 
-export const FILTER_TYPES = ['census', 'medicationCategory', 'order', 'diagnosis', 'payer', 'pdpm'] as const;
+export const FILTER_TYPES = ['census', 'bedHold', 'medicationCategory', 'order', 'diagnosis', 'payer', 'pdpm', 'carePlan', 'assessment', 'assessmentResponse', 'advancedDirective'] as const;
 export type FilterType = typeof FILTER_TYPES[number];
 
-export const MONITORING_CHECK_TYPES = ['order', 'diagnosis', 'payer', 'pdpm', 'carePlan', 'assessment', 'assessmentResponse'] as const;
+export const MONITORING_CHECK_TYPES = ['order', 'medication', 'diagnosis', 'payer', 'pdpm', 'carePlan', 'assessment', 'assessmentResponse', 'advancedDirective'] as const;
 export type MonitoringCheckType = typeof MONITORING_CHECK_TYPES[number];
+
+// Time window: only rows whose start date falls inside it count. Absent means no limit,
+// i.e. the mirror's own window. Every filter and check carries one; census ignores it.
+export const LOOKBACK_UNITS = ['day', 'week', 'month'] as const;
+export type LookbackUnit = typeof LOOKBACK_UNITS[number];
+// Caps `value` per unit, so the longest window any unit can express is one year.
+export const LOOKBACK_MAX_BY_UNIT: Record<LookbackUnit, number> = { day: 365, week: 52, month: 12 };
+
+export interface Lookback {
+  value: number; // whole number of `unit`s, at least 1
+  unit: LookbackUnit;
+}
 
 interface PatientFilterBase {
   id: string;
+  lookback?: Lookback;
 }
 
 interface MonitoringCheckBase {
   id: string;
   label: string;
+  lookback?: Lookback;
 }
 
 // ---------------------------------------------------------------------------
@@ -39,26 +53,79 @@ export interface CensusFilter extends PatientFilterBase {
 }
 
 // ---------------------------------------------------------------------------
+// Bed hold
+// ---------------------------------------------------------------------------
+
+// On hold = what the bed board shows today (Hold-Paid or Hold-Unpaid). 'all' keeps everyone,
+// 'holdOnly' keeps only patients on hold, 'notOnHold' leaves them out.
+export const BED_HOLD_MODES = ['all', 'holdOnly', 'notOnHold'] as const;
+export type BedHoldMode = typeof BED_HOLD_MODES[number];
+
+// Alone it applies to every patient in census; the editor shows it as the bed hold switch, not as a condition.
+export interface BedHoldFilter extends PatientFilterBase {
+  type: 'bedHold';
+  mode: BedHoldMode;
+}
+
+// ---------------------------------------------------------------------------
 // Medication category
 // ---------------------------------------------------------------------------
 
+// One row: a category, optionally narrowed to one medication. `medication` must equal an
+// order's whole drug or generic name in that category (case and spacing ignored); never a partial match.
+export interface MedicationEntry {
+  category: string;
+  medication?: string;
+}
+
+// Keeps matched orders by their PRN ("as needed") schedules. Absent reads as 'all'.
+// An order with both a PRN and a non-PRN schedule passes 'prnOnly' and 'notPrn'.
+export const MEDICATION_PRN_MODES = ['all', 'prnOnly', 'notPrn'] as const;
+export type MedicationPrnMode = typeof MEDICATION_PRN_MODES[number];
+
+// A filter without `entries` (every filter saved before them) reads as one row per
+// category with no medication. With `entries`, `categories` is empty. Rows combine with OR.
 export interface MedicationCategoryFilter extends PatientFilterBase {
   type: 'medicationCategory';
   categories: string[];
+  entries?: MedicationEntry[];
+  prnMode?: MedicationPrnMode;
+}
+
+export interface MedicationMonitoringCheck extends MonitoringCheckBase {
+  type: 'medication';
+  entries: MedicationEntry[];
+  prnMode?: MedicationPrnMode;
 }
 
 // ---------------------------------------------------------------------------
 // Order
 // ---------------------------------------------------------------------------
 
+// Which order text a condition's entries are matched against.
+export const ORDER_SEARCH_FIELDS = ['description', 'directions', 'diet'] as const;
+export type OrderSearchField = typeof ORDER_SEARCH_FIELDS[number];
+
+// One row of an order block. Without `templateId`, `text` is matched (quoted = contains the phrase, unquoted = contains
+// all the words). With `templateId` (description only), orders made from that PCC template (`std_order_id`) match; `text` is only its name.
+export interface OrderCondition {
+  searchIn: OrderSearchField;
+  text: string;
+  templateId?: number;
+}
+
+// A block without `conditions` (every block saved before them) reads as `description` rows
+// over `descriptions`. With `conditions`, `descriptions` is empty. Rows combine with OR.
 export interface OrderFilter extends PatientFilterBase {
   type: 'order';
   descriptions: string[];
+  conditions?: OrderCondition[];
 }
 
 export interface OrderMonitoringCheck extends MonitoringCheckBase {
   type: 'order';
   descriptions: string[];
+  conditions?: OrderCondition[];
 }
 
 // ---------------------------------------------------------------------------
@@ -103,6 +170,59 @@ export interface PayerMonitoringCheck extends MonitoringCheckBase {
 }
 
 // ---------------------------------------------------------------------------
+// Advanced directive
+// ---------------------------------------------------------------------------
+
+// The keys dr_sync writes to `dr_pho_phys_order.snf_normalized_directives`, in picker order.
+// 'CONFORT_ONLY' is the stored spelling.
+export const ADVANCED_DIRECTIVES = [
+  'FULL_CODE', 'CPR', 'DNR', 'INTUBATE', 'DNI', 'DNV', 'DNH', 'HOSPICE', 'CONFORT_ONLY',
+  'NURSE_MAY_PRONOUNCE', 'HCP', 'TRANSFER_ACUTE_ONLY', 'NO_TRANSFER', 'NO_ARTIFICIAL_NUTRITION',
+  'NO_ARTIFICIAL_HYDRATION', 'NO_NON_INVASIVE_VENTILATION', 'NO_DIALYSIS', 'NO_BLOOD_TRANSFUSION',
+] as const;
+export type AdvancedDirective = typeof ADVANCED_DIRECTIVES[number];
+
+export const ADVANCED_DIRECTIVE_LABELS: Record<AdvancedDirective, string> = {
+  FULL_CODE: 'Full Code',
+  CPR: 'CPR',
+  DNR: 'DNR',
+  INTUBATE: 'Intubate',
+  DNI: 'DNI',
+  DNV: 'DNV',
+  DNH: 'DNH',
+  HOSPICE: 'Hospice',
+  CONFORT_ONLY: 'Comfort Measures Only',
+  NURSE_MAY_PRONOUNCE: 'Nurse May Pronounce',
+  HCP: 'Health Care Proxy',
+  TRANSFER_ACUTE_ONLY: 'Transfer Acute Only',
+  NO_TRANSFER: 'No Transfer',
+  NO_ARTIFICIAL_NUTRITION: 'No Artificial Nutrition',
+  NO_ARTIFICIAL_HYDRATION: 'No Artificial Hydration',
+  NO_NON_INVASIVE_VENTILATION: 'No Non-Invasive Ventilation',
+  NO_DIALYSIS: 'No Dialysis',
+  NO_BLOOD_TRANSFUSION: 'No Blood Transfusion',
+};
+
+export interface AdvancedDirectiveEntry {
+  directive: AdvancedDirective;
+}
+
+// A patient matches when an active order carries any row's directive. `operator` joins the rows:
+// absent reads as 'or', and only 'or' is built ('and' is reserved).
+export interface AdvancedDirectiveFilter extends PatientFilterBase {
+  type: 'advancedDirective';
+  entries: AdvancedDirectiveEntry[];
+  operator?: FilterOperator;
+}
+
+// No entries: the cell shows the patient's directives without color. `operator` as on the filter.
+export interface AdvancedDirectiveMonitoringCheck extends MonitoringCheckBase {
+  type: 'advancedDirective';
+  entries?: AdvancedDirectiveEntry[];
+  operator?: FilterOperator;
+}
+
+// ---------------------------------------------------------------------------
 // PDPM
 // ---------------------------------------------------------------------------
 
@@ -137,9 +257,29 @@ export interface PdpmMonitoringCheck extends MonitoringCheckBase {
 // Care plan
 // ---------------------------------------------------------------------------
 
+export const CARE_PLAN_LEVELS = ['need', 'goal', 'intervention'] as const;
+export type CarePlanLevel = typeof CARE_PLAN_LEVELS[number];
+
+// One row of a care plan block: which level to search and the free-text entries to match.
+export interface CarePlanCondition {
+  level: CarePlanLevel;
+  descriptions: string[];
+}
+
+// A block without `conditions` (every block saved before levels existed) reads as one
+// `need` row over `descriptions`. With `conditions`, `descriptions` is empty.
+export interface CarePlanFilter extends PatientFilterBase {
+  type: 'carePlan';
+  descriptions: string[];
+  conditions?: CarePlanCondition[];
+  operator?: FilterOperator; // defaults to 'or'
+}
+
 export interface CarePlanMonitoringCheck extends MonitoringCheckBase {
   type: 'carePlan';
   descriptions?: string[];
+  conditions?: CarePlanCondition[];
+  operator?: FilterOperator; // defaults to 'or'
 }
 
 // ---------------------------------------------------------------------------
@@ -154,12 +294,44 @@ export type PeriodResolution = typeof PERIOD_RESOLUTIONS[number];
 export const YEAR_MODES = ['trailing12', 'ytd'] as const;
 export type YearMode = typeof YEAR_MODES[number];
 
+// How an assessment check lays out its columns: calendar periods, or the patient's N newest assessments.
+export const ASSESSMENT_COLUMN_MODES = ['period', 'recent'] as const;
+export type AssessmentColumnMode = typeof ASSESSMENT_COLUMN_MODES[number];
+export const ASSESSMENT_RECENT_COUNT_MAX = 6;
+
+// In PCC every MDS is the one assessment type of this name; `mdsTypes` narrows a check's or a filter's rows of it.
+export const MDS_ASSESSMENT_NAME = 'MDS 3.0';
+export const MDS_TYPES = [
+  'tracking', 'admission', 'fiveDay', 'quarterly', 'annual', 'significantChange', 'significantCorrection',
+  'interimPayment', 'endOfPps', 'discharge',
+] as const;
+export type MdsType = typeof MDS_TYPES[number];
+// One name per type for the editor and the report cells; no slash, since the cell joins types with " / ".
+export const MDS_TYPE_LABELS: Record<MdsType, string> = {
+  tracking: 'Entry or Death', admission: 'Admission', fiveDay: '5-Day', quarterly: 'Quarterly', annual: 'Annual',
+  significantChange: 'Significant change', significantCorrection: 'Significant correction', interimPayment: 'IPA',
+  endOfPps: 'End of PPS', discharge: 'Discharge',
+};
+
+// Presence filter: the patient has at least one assessment of a listed type, dated up to today.
+export interface AssessmentFilter extends PatientFilterBase {
+  type: 'assessment';
+  descriptions: string[];
+  completedOnly?: boolean;
+  mdsTypes?: MdsType[]; // only with MDS_ASSESSMENT_NAME in `descriptions`; absent = every MDS
+}
+
 export interface AssessmentMonitoringCheck extends MonitoringCheckBase {
   type: 'assessment';
   descriptions: string[];
-  resolution: PeriodResolution;
-  periodCount: number;
+  columnMode?: AssessmentColumnMode; // absent = 'period'
+  resolution?: PeriodResolution; // period mode only, required there
+  periodCount?: number; // period mode only, required there
   yearMode?: YearMode;
+  recentCount?: number; // recent mode only, 1..ASSESSMENT_RECENT_COUNT_MAX, required there; newest assessments dated up to today
+  validityPeriod?: ValidityPeriod; // both modes: an assessment older than this reads as outside validity
+  mdsTypes?: MdsType[]; // only with MDS_ASSESSMENT_NAME in `descriptions`; absent = every MDS
+  showPlanned?: boolean; // recent mode only: a Planned column with the next In Progress assessment dated after today
 }
 
 // ---------------------------------------------------------------------------
@@ -186,10 +358,55 @@ export interface AssessmentResponseMonitoringCheck extends MonitoringCheckBase {
   stdAssessId?: number;
   questions: AssessmentResponseQuestion[];
   operator: AssessmentResponseOperator;
-  resolution: PeriodResolution;
-  periodCount: number;
+  columnMode?: AssessmentColumnMode; // absent = 'period'
+  resolution?: PeriodResolution; // period mode only, required there
+  periodCount?: number; // period mode only, required there
   yearMode?: YearMode;
-  validityPeriod?: ValidityPeriod;
+  recentCount?: number; // recent mode only, 1..ASSESSMENT_RECENT_COUNT_MAX, required there; newest assessments dated up to today
+  validityPeriod?: ValidityPeriod; // both modes
+}
+
+export const ASSESSMENT_RESPONSE_CONDITION_OPERATORS = [
+  'eq', 'neq',                    // pick list / checkbox
+  'lt', 'lte', 'gt', 'gte',       // numeric
+  'contains', 'notContains',      // free text, and multi-select token match
+] as const;
+export type AssessmentResponseConditionOperator = typeof ASSESSMENT_RESPONSE_CONDITION_OPERATORS[number];
+
+// The aggregate compares a numeric total, so the text operators never apply.
+export const ASSESSMENT_RESPONSE_AGGREGATE_OPERATORS = ['eq', 'neq', 'lt', 'lte', 'gt', 'gte'] as const;
+export type AssessmentResponseAggregateOperator = typeof ASSESSMENT_RESPONSE_AGGREGATE_OPERATORS[number];
+// Control types with no number to add, so a sum cannot include them.
+export const ASSESSMENT_RESPONSE_NON_SUMMABLE_CONTROL_TYPES = ['txt', 'mtxt', 'bdy', 'gbdy'] as const;
+
+// Input ceilings the editor and the server both enforce.
+export const ASSESSMENT_RESPONSE_MAX_ASSESSMENT_NAMES = 25;
+export const ASSESSMENT_RESPONSE_MAX_CONDITIONS = 25;
+export const ASSESSMENT_RESPONSE_MAX_ANSWERS = 25;
+
+export interface AssessmentResponseCondition {
+  questionKey: string;
+  questionNo: string;
+  controlType: string;
+  displayText?: string;
+  assessmentName: string; // one of the filter's `assessmentNames`; named, not keyed by std_assess_id, since one name spans several
+  operator?: AssessmentResponseConditionOperator; // required unless the filter sets `aggregate`
+  values?: string[]; // accepted answers, OR-ed, then the whole OR negated under `neq`/`notContains`
+}
+
+// The total is always a sum, so there is nothing to name.
+export interface AssessmentResponseAggregate {
+  operator: AssessmentResponseAggregateOperator;
+  value: number;
+}
+
+export interface AssessmentResponseFilter extends PatientFilterBase {
+  type: 'assessmentResponse';
+  assessmentNames: string[]; // PCC picker names, mirrored in `dr_as_std_assessment.description`
+  conditions: AssessmentResponseCondition[];
+  operator: AssessmentResponseOperator; // across conditions; ignored when `aggregate` is set
+  aggregate?: AssessmentResponseAggregate; // sum mode: conditions carry only questions, the total is compared
+  completedOnly?: boolean; // only assessments with status Complete
 }
 
 // ---------------------------------------------------------------------------
@@ -198,23 +415,29 @@ export interface AssessmentResponseMonitoringCheck extends MonitoringCheckBase {
 
 export type PatientFilter =
   | CensusFilter
+  | BedHoldFilter
   | MedicationCategoryFilter
   | OrderFilter
   | DiagnosisFilter
   | PayerFilter
-  | PdpmFilter;
+  | PdpmFilter
+  | CarePlanFilter
+  | AssessmentFilter
+  | AssessmentResponseFilter
+  | AdvancedDirectiveFilter;
 
 export type MonitoringCheck =
   | OrderMonitoringCheck
+  | MedicationMonitoringCheck
   | DiagnosisMonitoringCheck
   | PayerMonitoringCheck
   | PdpmMonitoringCheck
   | CarePlanMonitoringCheck
   | AssessmentMonitoringCheck
-  | AssessmentResponseMonitoringCheck;
+  | AssessmentResponseMonitoringCheck
+  | AdvancedDirectiveMonitoringCheck;
 
 export interface PatientFilters {
   filters: PatientFilter[];
-  /** Combination logic across filters. Defaults to 'or'. AND is reserved for the future. */
-  operator?: FilterOperator;
+  operator?: FilterOperator; // defaults to 'or'; AND is reserved for the future
 }

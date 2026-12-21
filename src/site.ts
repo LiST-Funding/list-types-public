@@ -83,6 +83,9 @@ export interface SnfPatientSite {
    * ensocare calls it "referralId" (which is per a site referral, multiple sites for the same referral will have different referral IDs,
    * allscripts calls it "connectionId*/
   ehrReferralIdOfSite?: string;
+  /** the change detection state of this site, a string the scraper builds from what the EHR shows (MorCare: format v1).
+   * the server only stores it and compares it by equality, it never parses it. */
+  ehrSiteState?: string;
   srcReadStatus: string;
   responseStatus: string;
   // FK to internal_decline_reasons._id. Null once the reason is cleared or deleted.
@@ -98,23 +101,40 @@ export interface SnfPatientSite {
   userStatusDate: Date;
   userStatusBy: string;
   userStatusByUsername: string;
+  userStatusSnapshot?: string;
+  userHospitalStatus?: string;
+  userHospitalStatusDate?: Date;
+  userHospitalStatusBy?: string;
+  userHospitalStatusByUsername?: string;
+  userHospitalStatusSnapshot?: string;
 
   userStatusHistory: {
     fromStatus: string;
     fromUserStatus: string;
     status: string;
-    byUser: string;
-    byUsername: string;
+    byUser?: string;
+    byUsername?: string;
     date: Date;
+    side?: 'snf' | 'hospital';
+    automated?: boolean;
+    fromUserStatusByUsername?: string;
+    fromUserStatusDate?: Date;
+    toStatus?: string;
   }[];
   firstPostingDate: Date;
   isArchived?: boolean;
   isArchivedOnDate?: Date;
   isArchivedByUser?: {
-    isArchived: true,
-    userId: string;
-    userName: string;
+    isArchived: boolean;
+    userId?: string;
+    userName?: string;
     date: Date;
+    siteStatusSnapshot?: string;
+    hospitalStatusSnapshot?: string;
+    automated?: boolean;
+    archivedDate?: Date;
+    archivedUserId?: string;
+    archivedUserName?: string;
   };
   lastSeenOnEhrDate?: Date;
 
