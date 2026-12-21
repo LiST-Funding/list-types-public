@@ -286,73 +286,90 @@ export interface CarePlanMonitoringCheck extends MonitoringCheckBase {
 // Progress note
 // ---------------------------------------------------------------------------
 
-// A completed note of any of these types (names, matched trimmed and case-insensitive) in the
-// lookback. With `words`, only notes whose text holds them count (same word rules as descriptions).
+export interface ProgressNoteEntry {
+  noteType: string; // PCC note type name, matched trimmed and case-insensitive
+}
+
+// A completed note of any entry's type in the lookback. With `words`, only notes whose text holds
+// them (quoted = the phrase, unquoted = all the words, as in descriptions). Entries combine with OR.
 export interface ProgressNoteMonitoringCheck extends MonitoringCheckBase {
   type: 'progressNote';
-  noteTypes: string[];
-  words?: string[];
+  entries: ProgressNoteEntry[];
+  words?: string;
 }
 
 // Patients with such a note in the lookback (required).
 export interface ProgressNoteFilter extends PatientFilterBase {
   type: 'progressNote';
-  noteTypes: string[];
-  words?: string[];
+  entries: ProgressNoteEntry[];
+  words?: string;
+}
+
+// ---------------------------------------------------------------------------
+// Value rules (vitals and lab results)
+// ---------------------------------------------------------------------------
+
+export const VALUE_RULE_OPERATORS = ['gt', 'gte', 'lt', 'lte', 'eq', 'between', 'outside'] as const;
+export type ValueRuleOperator = typeof VALUE_RULE_OPERATORS[number];
+export const BP_PARTS = ['systolic', 'diastolic'] as const;
+export type BpPart = typeof BP_PARTS[number];
+
+// A limit on the newest value. between / outside take `value` to `value2`, both ends inclusive.
+// `bpPart` picks the blood pressure number; every other vital and lab test ignores it.
+export interface ValueRule {
+  operator: ValueRuleOperator;
+  value: number;
+  value2?: number;
+  bpPart?: BpPart;
 }
 
 // ---------------------------------------------------------------------------
 // Vitals
 // ---------------------------------------------------------------------------
 
-export const VITAL_VALUE_OPERATORS = ['gt', 'gte', 'lt', 'lte', 'eq', 'between', 'outside'] as const;
-export type VitalValueOperator = typeof VITAL_VALUE_OPERATORS[number];
-export const BP_PARTS = ['systolic', 'diastolic'] as const;
-export type BpPart = typeof BP_PARTS[number];
-
-// A limit on the newest reading. between / outside take `value` to `value2`, both ends inclusive.
-// `bpPart` picks the blood pressure number; other types ignore it.
-export interface VitalValueRule {
-  operator: VitalValueOperator;
-  value: number;
-  value2?: number;
-  bpPart?: BpPart;
+// One PCC vital type. With `valueRules`, the newest reading counts when it meets any of them.
+export interface VitalTypeEntry {
+  stdVitalsId: number;
+  valueRules?: ValueRule[];
 }
 
-// The newest reading of one PCC std_vitals_id type in the lookback (`vitalTypes` holds exactly one).
-// With `valueRules`, the cell is colored by whether that reading meets any of them.
+// The newest reading of the type in the lookback; with rules, the cell is colored by them.
 export interface VitalsMonitoringCheck extends MonitoringCheckBase {
   type: 'vitals';
-  vitalTypes: number[];
-  valueRules?: VitalValueRule[];
+  vitalType: VitalTypeEntry;
 }
 
-// Patients with a reading of one type (`vitalTypes` holds exactly one) in the lookback (required).
-// With `valueRules`, only patients whose newest reading meets any of them.
+// Several vital types in one patient group condition, joined by `operator` (absent reads as 'or').
+// A patient meets a row when their newest reading of that type in the lookback (required) meets one of its rules.
 export interface VitalsFilter extends PatientFilterBase {
   type: 'vitals';
-  vitalTypes: number[];
-  valueRules?: VitalValueRule[];
+  entries: VitalTypeEntry[];
+  operator?: FilterOperator;
 }
 
 // ---------------------------------------------------------------------------
 // Lab result
 // ---------------------------------------------------------------------------
 
-// The newest result of one lab test, by its PCC test name (`labTests` holds exactly one), in the lookback.
-// With `valueRules`, the cell is colored by whether that result, read as a number, meets any of them.
-export interface LabResultMonitoringCheck extends MonitoringCheckBase {
-  type: 'labResult';
-  labTests: string[];
-  valueRules?: VitalValueRule[];
+// One lab test by its exact PCC test name. With `valueRules`, the newest result, read as a number,
+// counts when it meets any of them; a text result never does.
+export interface LabTestEntry {
+  testName: string;
+  valueRules?: ValueRule[];
 }
 
-// Patients with a result of one lab test in the lookback (required).
-// With `valueRules`, only patients whose newest result meets any of them.
+// The newest result of the test in the lookback; with rules, the cell is colored by them.
+export interface LabResultMonitoringCheck extends MonitoringCheckBase {
+  type: 'labResult';
+  labTest: LabTestEntry;
+}
+
+// Several lab tests in one patient group condition, joined by `operator` (absent reads as 'or').
+// A patient meets a row when their newest result of that test in the lookback (required) meets one of its rules.
 export interface LabResultFilter extends PatientFilterBase {
   type: 'labResult';
-  labTests: string[];
-  valueRules?: VitalValueRule[];
+  entries: LabTestEntry[];
+  operator?: FilterOperator;
 }
 
 // ---------------------------------------------------------------------------
