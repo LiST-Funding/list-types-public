@@ -1,5 +1,3 @@
-import type { UaCardId } from '../reports/userAnalytics';
-
 /** Defines the configuration for an external account stored in secret manager */
 export interface ExternalAccountConfig {
   /** The service string that displays in the UI */
@@ -54,7 +52,4 @@ export interface RegionUiSettings {
 
   /** Whether the AI decision logic UI is shown for this region. Display gate only — the AI pipeline runs regardless. Absent ⇒ disabled. */
   aiDecisionLogicEnabled?: boolean;
-
-  /** User Analytics cards this region does not show. Display only, the data is still sent. Stored ids outside UA_CARDS are ignored. */
-  userAnalyticsHiddenCards?: readonly UaCardId[];
 }

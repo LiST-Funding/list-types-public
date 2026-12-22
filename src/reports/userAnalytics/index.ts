@@ -1,38 +1,15 @@
-import {
-  ROLE_NUMBER_ADMINISTRATOR, ROLE_NUMBER_CI, ROLE_NUMBER_CI_MANAGER, ROLE_NUMBER_CLINICAL, ROLE_NUMBER_CLINICAL_CI, ROLE_NUMBER_CLINICAL_MANAGER,
-  ROLE_NUMBER_MDS_COORDINATOR, ROLE_NUMBER_MDS_NURSE, ROLE_NUMBER_MDS_REGIONAL, ROLE_NUMBER_SOCIAL_WORKER, ROLE_NUMBER_TRIPLE_CHECK,
-} from '../../user/roles.helper';
-
 export const UA_PERIODS = ['7d', '30d', 'mtd'] as const;
 export type UaPeriod = (typeof UA_PERIODS)[number];
 
 export const UA_METRICS = [
   'logins', 'pccPushes', 'referralResponses', 'eligibilityChecks', 'cortexQuestions', 'messages', 'notifications', 'dashboardViews',
-  'referralOpens', 'reportRuns', 'reportExports', 'dischargePlanUpdates', 'pdpmCaseOpens',
+  'referralOpens',
 ] as const;
 export type UaMetric = (typeof UA_METRICS)[number];
 
-// A server older than these metrics omits their keys from every per-metric record.
-export const UA_ADDED_METRICS = ['reportRuns', 'reportExports', 'dischargePlanUpdates', 'pdpmCaseOpens'] as const satisfies readonly UaMetric[];
-export type UaAddedMetric = (typeof UA_ADDED_METRICS)[number];
-export type UaMetricRecord<T> = Record<Exclude<UaMetric, UaAddedMetric>, T> & Partial<Record<UaAddedMetric, T>>;
-
-// Stored in region uiSettings.userAnalyticsHiddenCards: append only, a renamed or removed id shows its card again where it was hidden.
-export const UA_CARDS = [
-  'logins', 'activeDays', 'referralOpens', 'pccPushes', 'referralResponses', 'eligibilityChecks', 'cortexQuestions', 'messages',
-  'notifications', 'dashboardViews', 'reportRuns', 'reportExports', 'dischargePlanUpdates', 'pdpmCaseOpens',
-] as const satisfies readonly (UaMetric | 'activeDays')[];
-export type UaCardId = (typeof UA_CARDS)[number];
-
-// Metrics without full history: counts before a metric's collectingSinceByMetric day are missing or only partly backfilled,
-// so its previous-period delta is not comparable until then.
-export const UA_LIVE_ONLY_METRICS = [
-  'logins', 'cortexQuestions', 'notifications', 'dashboardViews', 'reportRuns', 'reportExports', 'dischargePlanUpdates', 'pdpmCaseOpens',
-] as const satisfies readonly UaMetric[];
+// No backfill for these: counts before collectingSince are missing, so their previous-period deltas are not comparable.
+export const UA_LIVE_ONLY_METRICS = ['logins', 'cortexQuestions', 'notifications', 'dashboardViews'] as const satisfies readonly UaMetric[];
 export type UaLiveOnlyMetric = (typeof UA_LIVE_ONLY_METRICS)[number];
-
-// Frozen: the only metrics collectingSince covers. Adding a backfilled metric would move that date back for fronts that read nothing else.
-export const UA_COLLECTING_SINCE_METRICS = ['logins', 'cortexQuestions', 'notifications', 'dashboardViews'] as const satisfies readonly UaLiveOnlyMetric[];
 
 export const UA_MAX_FACILITY_IDS = 200;
 
@@ -68,28 +45,6 @@ export interface UaRequestWire {
   period: UaPeriod;
   // Omitted or empty = every active facility in the caller's scope; an id outside that scope is a 400 with code UA_FACILITY_OUT_OF_SCOPE.
   facilityIds?: readonly number[];
-  // Omitted or empty = every role. Every per-user aggregate covers only the users in these groups;
-  // buildings, collectingSince and collectingSinceByMetric do not follow this filter.
-  roleGroups?: readonly UaRoleGroup[];
-  // Only exactly true skips the buildings queries; buildings then comes back empty with skipped: true.
-  skipBuildings?: boolean;
-}
-
-export const UA_ROLE_GROUPS = ['admissions', 'clinical', 'mds', 'management'] as const;
-export type UaRoleGroup = (typeof UA_ROLE_GROUPS)[number];
-
-const UA_ROLE_GROUP_ROLES: Readonly<Record<UaRoleGroup, readonly number[]>> = {
-  admissions: [ROLE_NUMBER_CI, ROLE_NUMBER_CLINICAL_CI],
-  clinical: [ROLE_NUMBER_CLINICAL, ROLE_NUMBER_CLINICAL_MANAGER, ROLE_NUMBER_SOCIAL_WORKER],
-  mds: [ROLE_NUMBER_TRIPLE_CHECK, ROLE_NUMBER_MDS_REGIONAL, ROLE_NUMBER_MDS_NURSE, ROLE_NUMBER_MDS_COORDINATOR],
-  management: [ROLE_NUMBER_ADMINISTRATOR, ROLE_NUMBER_CI_MANAGER],
-};
-
-// null = Minimal CI (131), SNF admin (177), Global Admin (190), super admins, no role; the screen never lists those users.
-// Manager (152) passes isAdmin but is in management.
-export function uaRoleGroupOf(roleNumber: number | null | undefined): UaRoleGroup | null {
-  if (roleNumber == null) return null;
-  return UA_ROLE_GROUPS.find((group) => UA_ROLE_GROUP_ROLES[group].includes(roleNumber)) ?? null;
 }
 
 export const UA_FACILITY_OUT_OF_SCOPE = 'facility_out_of_scope';
@@ -114,59 +69,6 @@ export interface UaChannelCountsWire {
   sms: number;
 }
 
-// The three lists below are stored on activity events: append only, never rename or remove a value. Their order is the CSV column order.
-export const UA_CORTEX_CONTEXTS = ['referral', 'pdpm', 'pre_auth', 'report_builder'] as const;
-export type UaCortexContext = (typeof UA_CORTEX_CONTEXTS)[number];
-
-export const UA_DASHBOARD_IDS = ['manager', 'kpi', 'complai', 'mds', 'corporate_overview', 'bed_board', 'trends', 'kpi_reports'] as const;
-export type UaDashboardId = (typeof UA_DASHBOARD_IDS)[number];
-
-export const UA_EXPORT_KINDS = [
-  'kpi', 'trends', 'referrals_summary', 'referral_conversions', 'adt', 'average_los', 'triple_check', 'uda_audit', 'census',
-  'assessment_type', 'hospital_tracker', 'bed_setup', 'drug_quote', 'global_adt',
-] as const;
-export type UaExportKind = (typeof UA_EXPORT_KINDS)[number];
-
-// Request header with a UaDashboardId; attribution is client-asserted, so counts built on it are best effort.
-export const UA_DASHBOARD_HEADER = 'X-UA-Dashboard';
-
-// No detail recorded: before the split, or from a route that does not tag one.
-export const UA_UNSPECIFIED = 'unspecified';
-// A detail was recorded, but this package version does not name it.
-export const UA_OTHER = 'other';
-// One reportsById key for every report without a public name, so nobody can tell other users' reports apart.
-export const UA_UNNAMED_REPORT = 'unnamed';
-
-export type UaBreakdownKey<K extends string> = K | typeof UA_UNSPECIFIED | typeof UA_OTHER;
-
-// A missing key is zero. Each map sums to its metric: cortexByContext to cortexQuestions, dashboardsById to dashboardViews,
-// exportsByKind to reportExports, reportsById to reportRuns. Read the first three through uaFoldBreakdown: a newer server can send more keys.
-export interface UaBreakdownsWire {
-  cortexByContext: Partial<Record<UaBreakdownKey<UaCortexContext>, UaCountWire>>;
-  dashboardsById: Partial<Record<UaBreakdownKey<UaDashboardId>, UaCountWire>>;
-  exportsByKind: Partial<Record<UaBreakdownKey<UaExportKind>, UaCountWire>>;
-  // Keyed by Public report id; other reports sit under UA_UNNAMED_REPORT, runs recorded before the split under UA_UNSPECIFIED.
-  reportsById: Partial<Record<string, UaCountWire>>;
-}
-
-export function uaBreakdownKeyOf<K extends string>(detail: string | null | undefined, known: readonly K[]): UaBreakdownKey<K> {
-  if (detail == null || detail === UA_UNSPECIFIED) return UA_UNSPECIFIED;
-  return known.find((key) => key === detail) ?? UA_OTHER;
-}
-
-export function uaFoldBreakdown<K extends string>(
-  counts: Readonly<Partial<Record<string, UaCountWire>>> | undefined, known: readonly K[],
-): Partial<Record<UaBreakdownKey<K>, UaCountWire>> {
-  const folded: Partial<Record<UaBreakdownKey<K>, UaCountWire>> = {};
-  for (const [detail, count] of Object.entries(counts ?? {})) {
-    if (count === undefined) continue;
-    const key = uaBreakdownKeyOf(detail, known);
-    const sum = folded[key];
-    folded[key] = { current: (sum?.current ?? 0) + count.current, previous: (sum?.previous ?? 0) + count.previous };
-  }
-  return folded;
-}
-
 export interface UaUserRowWire {
   userId: string;
   name: string;
@@ -178,13 +80,11 @@ export interface UaUserRowWire {
   lastLoginAt: UaIsoInstant | null;
   lastReferralOpenAt: UaIsoInstant | null;
   activeDays: number;
-  metrics: UaMetricRecord<UaCountWire>;
+  metrics: Record<UaMetric, UaCountWire>;
   // Indexed like UaResponseWire.days.
-  series: UaMetricRecord<readonly number[]>;
+  series: Record<UaMetric, readonly number[]>;
   medianResponseMs: UaMedianWire;
   notificationsByChannel: UaChannelCountsWire;
-  // Absent from a server older than the split.
-  breakdowns?: UaBreakdownsWire;
 }
 
 export interface UaBuildingRowWire {
@@ -208,8 +108,6 @@ export interface UaBuildingsWire {
   notSending: readonly UaQuietBuildingWire[];
   // true = the buildings reads timed out; rows and notSending are empty, the rest of the response is valid.
   unavailable?: boolean;
-  // Set only when the request's skipBuildings was honoured, so empty rows do not mean "no buildings".
-  skipped?: true;
 }
 
 // Both arrays have days.length entries; previous[i] is day i of the previous window, zero-padded past previousDays.length on mtd.
@@ -237,32 +135,19 @@ export interface UaNotificationRatesWire {
 
 export interface UaResponseWire {
   period: UaPeriod;
-  // First day with any event of UA_COLLECTING_SINCE_METRICS. Use collectingSinceByMetric for every other metric.
+  // First day with any recorded event; bounds only UA_LIVE_ONLY_METRICS, not the window start.
   collectingSince: UaDayKey;
-  // First day each live-only metric was recorded in its current shape; bounds both its total and its breakdown.
-  // A metric with no events yet reports today. Absent from an older server, never partly filled.
-  collectingSinceByMetric?: Record<UaLiveOnlyMetric, UaDayKey>;
-  // The role groups that filtered this response, distinct and in UA_ROLE_GROUPS order; empty = every role, also when all groups were sent.
-  // Absent from a server older than the filter.
-  roleGroups?: readonly UaRoleGroup[];
   days: readonly UaDayKey[];
   // Can be shorter than days on mtd; pair series by days, never by previousDays. totals[m].previous is the authoritative previous total.
   previousDays: readonly UaDayKey[];
-  totals: UaMetricRecord<UaCountWire>;
-  series: UaMetricRecord<UaSeriesPairWire>;
+  totals: Record<UaMetric, UaCountWire>;
+  series: Record<UaMetric, UaSeriesPairWire>;
   medianResponseMs: UaMedianWire;
   heatmaps: UaHeatmapsWire;
   activeMinDays: number;
   activeDaysBuckets: Record<UaActivityBucket, number>;
   cortexAdoption: UaCortexAdoptionWire;
   notifications: UaNotificationRatesWire;
-  // Absent from a server older than the split.
-  breakdowns?: UaBreakdownsWire;
-  // Names of the Public reports in breakdowns.reportsById. Absent = the name lookup failed, so UA_UNNAMED_REPORT may include Public reports.
-  // Names are written by users and not unique: key by id, and escape names in CSV and HTML.
-  reportNames?: Partial<Record<string, string>>;
-  // Cards the region's client settings hide; absent or empty shows every card. Display only: the hidden cards' numbers are still sent.
-  hiddenCards?: readonly UaCardId[];
   rows: readonly UaUserRowWire[];
   buildings: UaBuildingsWire;
 }
