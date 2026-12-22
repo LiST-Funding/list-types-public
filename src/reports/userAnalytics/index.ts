@@ -12,6 +12,12 @@ export const UA_METRICS = [
 ] as const;
 export type UaMetric = (typeof UA_METRICS)[number];
 
+export const UA_CARDS = [
+  'logins', 'activeDays', 'referralOpens', 'pccPushes', 'referralResponses', 'eligibilityChecks', 'cortexQuestions', 'messages',
+  'notifications', 'dashboardViews', 'reportRuns', 'reportExports', 'dischargePlanUpdates', 'pdpmCaseOpens',
+] as const satisfies readonly (UaMetric | 'activeDays')[];
+export type UaCardId = (typeof UA_CARDS)[number];
+
 // No backfill for these: counts before collectingSince are missing, so their previous-period deltas are not comparable.
 export const UA_LIVE_ONLY_METRICS = [
   'logins', 'cortexQuestions', 'notifications', 'dashboardViews', 'reportRuns', 'reportExports', 'dischargePlanUpdates', 'pdpmCaseOpens',
@@ -212,6 +218,8 @@ export interface UaResponseWire {
   breakdowns?: UaBreakdownsWire;
   // Names of the Public reports in breakdowns.reportsById; an id missing here is a Private or Shared report.
   reportNames?: Record<string, string>;
+  // Cards the region's client settings hide; absent or empty shows every card.
+  hiddenCards?: readonly UaCardId[];
   rows: readonly UaUserRowWire[];
   buildings: UaBuildingsWire;
 }
