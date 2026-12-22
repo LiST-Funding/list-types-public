@@ -18,7 +18,7 @@ export const UA_CARDS = [
 ] as const satisfies readonly (UaMetric | 'activeDays')[];
 export type UaCardId = (typeof UA_CARDS)[number];
 
-// No backfill for these: counts before collectingSince are missing, so their previous-period deltas are not comparable.
+// Counts before a metric's collectingSinceByMetric day are missing, so its previous-period delta is not comparable until then.
 export const UA_LIVE_ONLY_METRICS = [
   'logins', 'cortexQuestions', 'notifications', 'dashboardViews', 'reportRuns', 'reportExports', 'dischargePlanUpdates', 'pdpmCaseOpens',
 ] as const satisfies readonly UaMetric[];
@@ -58,8 +58,10 @@ export interface UaRequestWire {
   period: UaPeriod;
   // Omitted or empty = every active facility in the caller's scope; an id outside that scope is a 400 with code UA_FACILITY_OUT_OF_SCOPE.
   facilityIds?: readonly number[];
-  // Omitted or empty = every role. Totals, series and rows all cover only the users in these groups.
+  // Omitted or empty = every role. Totals, series and rows cover only the users in these groups; buildings do not follow this filter.
   roleGroups?: readonly UaRoleGroup[];
+  // Only exactly true skips the buildings queries; buildings then comes back with empty rows and notSending.
+  skipBuildings?: boolean;
 }
 
 export const UA_ROLE_GROUPS = ['admissions', 'clinical', 'mds', 'management'] as const;
@@ -118,6 +120,8 @@ export type UaExportKind = (typeof UA_EXPORT_KINDS)[number];
 
 // Events recorded before the split carry no context or dashboard id.
 export const UA_UNSPECIFIED = 'unspecified';
+// One reportsById key for every report without a public name, so nobody can tell other users' reports apart.
+export const UA_UNNAMED_REPORT = 'unnamed';
 
 // A missing key is zero. Each map sums to its metric: cortexByContext to cortexQuestions, dashboardsById to dashboardViews,
 // exportsByKind to reportExports, reportsById to reportRuns. The last two are absent from a server older than that split.
@@ -125,7 +129,7 @@ export interface UaBreakdownsWire {
   cortexByContext: Partial<Record<UaCortexContext | typeof UA_UNSPECIFIED, UaCountWire>>;
   dashboardsById: Partial<Record<UaDashboardId | typeof UA_UNSPECIFIED, UaCountWire>>;
   exportsByKind?: Partial<Record<UaExportKind | typeof UA_UNSPECIFIED, UaCountWire>>;
-  // Keyed by Report Builder report id; runs recorded before the split sit under UA_UNSPECIFIED.
+  // Keyed by Public report id; other reports sit under UA_UNNAMED_REPORT, runs recorded before the split under UA_UNSPECIFIED.
   reportsById?: Record<string, UaCountWire>;
 }
 
@@ -216,7 +220,7 @@ export interface UaResponseWire {
   notifications: UaNotificationRatesWire;
   // Absent from a server older than the split.
   breakdowns?: UaBreakdownsWire;
-  // Names of the Public reports in breakdowns.reportsById; an id missing here is a Private or Shared report.
+  // Names of the Public reports in breakdowns.reportsById. Absent = the name lookup failed, so UA_UNNAMED_REPORT may include Public reports.
   reportNames?: Record<string, string>;
   // Cards the region's client settings hide; absent or empty shows every card.
   hiddenCards?: readonly UaCardId[];

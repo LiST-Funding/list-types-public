@@ -38,6 +38,7 @@ assertType<Equal<UaResponseWire['roleGroups'], readonly ('admissions' | 'clinica
 
 const selectedFacilities: ReadonlyArray<number> = [1, 2];
 export const readonlyRequest: UaRequestWire = { period: '30d', facilityIds: selectedFacilities };
+export const withoutBuildings: UaRequestWire = { period: '30d', skipBuildings: true };
 
 const mutableSeries: number[] = [0, 1];
 export const builtPair: UaSeriesPairWire = { current: mutableSeries, previous: mutableSeries };
