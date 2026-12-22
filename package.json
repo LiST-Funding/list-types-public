@@ -186,7 +186,7 @@
     }
   },
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
+    "test": "npm run check:internalStatusCodes && npm run check:referralsSummaryClinical && npm run check:userAnalytics",
     "check:internalStatusCodes": "ts-node src/tasks/internalStatusCodes/__tests__/registry.check.ts",
     "check:referralsSummaryClinical": "tsc --noEmit --strict --target ES2020 --module commonjs --moduleResolution node --skipLibCheck src/reports/referralsSummaryClinical/__tests__/contract.check.ts",
     "check:userAnalytics": "ts-node src/reports/userAnalytics/__tests__/contract.check.ts",

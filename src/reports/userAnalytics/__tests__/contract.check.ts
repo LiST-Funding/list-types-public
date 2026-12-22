@@ -1,24 +1,38 @@
 // Run with `npm run check:userAnalytics`. Each @ts-expect-error must stay an error: if a shape loosens, the unused directive fails the check.
+import * as roles from '../../../user/roles.helper';
+import type { RegionUiSettings } from '../../../settings/region';
 import {
+  UA_ADDED_METRICS,
+  UA_CARDS,
+  UA_COLLECTING_SINCE_METRICS,
+  UA_CORTEX_CONTEXTS,
+  UA_DASHBOARD_HEADER,
+  UA_DASHBOARD_IDS,
+  UA_EXPORT_KINDS,
   UA_LIVE_ONLY_METRICS,
   UA_METRICS,
+  UA_OTHER,
+  UA_ROLE_GROUPS,
+  UA_UNNAMED_REPORT,
   UA_UNSPECIFIED,
   UaActivityBucket,
   UaBreakdownsWire,
   UaBuildingsWire,
+  UaCardId,
   UaCortexContext,
   UaDashboardId,
   UaErrorWire,
+  UaExportKind,
   UaLiveOnlyMetric,
   UaMetric,
   UaPeriod,
-  UA_ROLE_GROUPS,
-  uaRoleGroupOf,
   UaRequestWire,
   UaResponseWire,
   UaSeriesPairWire,
   uaActiveMinDays,
   uaActivityBucketOf,
+  uaFoldBreakdown,
+  uaRoleGroupOf,
 } from '../index';
 
 type Equal<A, B> = (<T>() => T extends A ? 1 : 2) extends (<T>() => T extends B ? 1 : 2) ? true : false;
@@ -33,7 +47,17 @@ assertType<Equal<UaLiveOnlyMetric,
   'logins' | 'cortexQuestions' | 'notifications' | 'dashboardViews' | 'reportRuns' | 'reportExports' | 'dischargePlanUpdates' | 'pdpmCaseOpens'>>();
 assertType<Equal<UaCortexContext, 'referral' | 'pdpm' | 'pre_auth' | 'report_builder'>>();
 assertType<Equal<UaDashboardId, 'manager' | 'kpi' | 'complai' | 'mds' | 'corporate_overview' | 'bed_board' | 'trends' | 'kpi_reports'>>();
-assertType<Equal<UaResponseWire['collectingSinceByMetric'], Partial<Record<UaLiveOnlyMetric, string>> | undefined>>();
+assertType<Equal<UaResponseWire['collectingSinceByMetric'], Record<UaLiveOnlyMetric, string> | undefined>>();
+assertType<Equal<UaExportKind,
+  'kpi' | 'trends' | 'referrals_summary' | 'referral_conversions' | 'adt' | 'average_los' | 'triple_check' | 'uda_audit' | 'census'
+  | 'assessment_type' | 'hospital_tracker' | 'bed_setup' | 'drug_quote' | 'global_adt'>>();
+assertType<Equal<UaCardId, UaMetric | 'activeDays'>>();
+assertType<Equal<UaResponseWire['hiddenCards'], readonly UaCardId[] | undefined>>();
+assertType<Equal<RegionUiSettings['userAnalyticsHiddenCards'], readonly UaCardId[] | undefined>>();
+assertType<Equal<typeof UA_UNSPECIFIED, 'unspecified'>>();
+assertType<Equal<typeof UA_OTHER, 'other'>>();
+assertType<Equal<typeof UA_UNNAMED_REPORT, 'unnamed'>>();
+assertType<Equal<typeof UA_DASHBOARD_HEADER, 'X-UA-Dashboard'>>();
 assertType<Equal<UaResponseWire['roleGroups'], readonly ('admissions' | 'clinical' | 'mds' | 'management')[] | undefined>>();
 
 const selectedFacilities: ReadonlyArray<number> = [1, 2];
@@ -44,6 +68,7 @@ const mutableSeries: number[] = [0, 1];
 export const builtPair: UaSeriesPairWire = { current: mutableSeries, previous: mutableSeries };
 
 export const unavailableBuildings: UaBuildingsWire = { rows: [], notSending: [], unavailable: true };
+export const skippedBuildings: UaBuildingsWire = { rows: [], notSending: [], skipped: true };
 export const outOfScope: UaErrorWire = { error: 'No access to facility', code: 'facility_out_of_scope' };
 
 export const partialBreakdowns: UaBreakdownsWire = {
@@ -53,11 +78,20 @@ export const partialBreakdowns: UaBreakdownsWire = {
   reportsById: { 'any-report-id': { current: 2, previous: 1 } },
 };
 // @ts-expect-error export kind is a closed union
-export const badExportKind: UaBreakdownsWire = { cortexByContext: {}, dashboardsById: {}, exportsByKind: { pdf: { current: 1, previous: 0 } } };
+export const badExportKind: UaBreakdownsWire = { cortexByContext: {}, dashboardsById: {}, exportsByKind: { pdf: { current: 1, previous: 0 } }, reportsById: {} };
 // @ts-expect-error cortex context is a closed union
-export const badContext: UaBreakdownsWire = { cortexByContext: { complai: { current: 1, previous: 0 } }, dashboardsById: {} };
+export const badContext: UaBreakdownsWire = { cortexByContext: { complai: { current: 1, previous: 0 } }, dashboardsById: {}, exportsByKind: {}, reportsById: {} };
 // @ts-expect-error only live-only metrics carry their own start day
-export const badSince: UaResponseWire['collectingSinceByMetric'] = { messages: '2026-12-01' };
+export const badSince: keyof NonNullable<UaResponseWire['collectingSinceByMetric']> = 'messages';
+// @ts-expect-error every live-only metric is present when the map is
+export const partialSince: UaResponseWire['collectingSinceByMetric'] = { logins: '2026-12-01' };
+// @ts-expect-error hidden card ids are a closed union
+export const badHiddenCard: UaResponseWire['hiddenCards'] = ['revenue'];
+export const baseCount = (totals: UaResponseWire['totals']): number => totals.logins.current;
+// @ts-expect-error an older server omits the added metrics
+export const addedCount = (totals: UaResponseWire['totals']): number => totals.reportRuns.current;
+// @ts-expect-error a report id can be missing
+export const reportCount = (breakdowns: UaBreakdownsWire): number => breakdowns.reportsById['any-report-id'].current;
 // @ts-expect-error 'other' is not a selectable group
 export const badGroup: UaRequestWire = { period: '7d', roleGroups: ['other'] };
 // @ts-expect-error period is a closed union
@@ -87,12 +121,35 @@ equal(uaActivityBucketOf(1, 1), 'active', 'one active day on a one-day window');
 equal(uaActivityBucketOf(2, 3), 'low', 'below threshold');
 equal(uaActivityBucketOf(3, 3), 'active', 'at threshold');
 
-equal(UA_METRICS.join(','), 'logins,pccPushes,referralResponses,eligibilityChecks,cortexQuestions,messages,notifications,dashboardViews,referralOpens,reportRuns,reportExports,dischargePlanUpdates,pdpmCaseOpens', 'card order');
+equal(UA_METRICS.join(','), 'logins,pccPushes,referralResponses,eligibilityChecks,cortexQuestions,messages,notifications,dashboardViews,referralOpens,reportRuns,reportExports,dischargePlanUpdates,pdpmCaseOpens', 'metric order');
+equal(UA_CARDS.join(','), 'logins,activeDays,referralOpens,pccPushes,referralResponses,eligibilityChecks,cortexQuestions,messages,notifications,dashboardViews,reportRuns,reportExports,dischargePlanUpdates,pdpmCaseOpens', 'card order');
+equal(new Set(UA_CARDS).size, UA_CARDS.length, 'card ids are distinct');
+equal(UA_ADDED_METRICS.join(','), 'reportRuns,reportExports,dischargePlanUpdates,pdpmCaseOpens', 'metrics an older server omits');
+equal(UA_COLLECTING_SINCE_METRICS.join(','), 'logins,cortexQuestions,notifications,dashboardViews', 'collectingSince metrics are frozen');
+equal(UA_CORTEX_CONTEXTS.join(','), 'referral,pdpm,pre_auth,report_builder', 'cortex context order');
+equal(UA_DASHBOARD_IDS.join(','), 'manager,kpi,complai,mds,corporate_overview,bed_board,trends,kpi_reports', 'dashboard order');
+equal(UA_EXPORT_KINDS.join(','), 'kpi,trends,referrals_summary,referral_conversions,adt,average_los,triple_check,uda_audit,census,assessment_type,hospital_tracker,bed_setup,drug_quote,global_adt', 'export kind order');
+const storedKeys: readonly string[] = [...UA_CORTEX_CONTEXTS, ...UA_DASHBOARD_IDS, ...UA_EXPORT_KINDS];
+equal([UA_UNSPECIFIED, UA_OTHER, UA_UNNAMED_REPORT].some((sentinel) => storedKeys.includes(sentinel)), false, 'sentinels never collide with a key');
+
+const count = (current: number): { current: number; previous: number } => ({ current, previous: 1 });
+equal(
+  JSON.stringify(uaFoldBreakdown({ pdpm: count(1), newer: count(2), other: count(3), unspecified: count(4) }, UA_CORTEX_CONTEXTS)),
+  JSON.stringify({ pdpm: count(1), other: { current: 5, previous: 2 }, unspecified: count(4) }),
+  'unknown keys fold into other, never into unspecified',
+);
+equal(JSON.stringify(uaFoldBreakdown(undefined, UA_CORTEX_CONTEXTS)), '{}', 'an absent map folds to empty');
 equal(UA_LIVE_ONLY_METRICS.every((m) => (UA_METRICS as readonly string[]).includes(m)), true, 'live-only metrics are metrics');
 
 equal([141, 142, 144, 145, 133, 132, 134, 135, 136, 151, 152].map(uaRoleGroupOf).join(','),
   'admissions,admissions,clinical,clinical,clinical,mds,mds,mds,mds,management,management', 'role groups');
-equal([177, 131, null, undefined].map(uaRoleGroupOf).every((group) => group === null), true, 'roles outside the named groups');
+const UNGROUPED_ROLES: readonly string[] = [
+  'ROLE_NUMBER_MINIMAL_CI', 'ROLE_NUMBER_SNF_ADMIN', 'ROLE_NUMBER_GLOBAL_ADMIN', 'ROLE_NUMBER_SUPER_ADMIN_MIN', 'ROLE_NUMBER_SUPER_ADMIN_MAX',
+];
+for (const [name, value] of Object.entries(roles)) {
+  if (typeof value === 'number') equal(uaRoleGroupOf(value) === null, UNGROUPED_ROLES.includes(name), `${name} has a group or is listed as ungrouped`);
+}
+equal([177, 190, 701, 900, 131, null, undefined].map(uaRoleGroupOf).every((group) => group === null), true, 'roles outside the named groups');
 equal(UA_ROLE_GROUPS.join(','), 'admissions,clinical,mds,management', 'selectable groups');
 
 if (failures > 0) {
