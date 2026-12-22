@@ -48,7 +48,11 @@ export const outOfScope: UaErrorWire = { error: 'No access to facility', code: '
 export const partialBreakdowns: UaBreakdownsWire = {
   cortexByContext: { pdpm: { current: 1, previous: 0 }, [UA_UNSPECIFIED]: { current: 2, previous: 3 } },
   dashboardsById: {},
+  exportsByKind: { adt: { current: 1, previous: 0 } },
+  reportsById: { 'any-report-id': { current: 2, previous: 1 } },
 };
+// @ts-expect-error export kind is a closed union
+export const badExportKind: UaBreakdownsWire = { cortexByContext: {}, dashboardsById: {}, exportsByKind: { pdf: { current: 1, previous: 0 } } };
 // @ts-expect-error cortex context is a closed union
 export const badContext: UaBreakdownsWire = { cortexByContext: { complai: { current: 1, previous: 0 } }, dashboardsById: {} };
 // @ts-expect-error only live-only metrics carry their own start day

@@ -104,13 +104,23 @@ export type UaCortexContext = (typeof UA_CORTEX_CONTEXTS)[number];
 export const UA_DASHBOARD_IDS = ['manager', 'kpi', 'complai', 'mds', 'corporate_overview', 'bed_board', 'trends', 'kpi_reports'] as const;
 export type UaDashboardId = (typeof UA_DASHBOARD_IDS)[number];
 
+export const UA_EXPORT_KINDS = [
+  'kpi', 'trends', 'referrals_summary', 'referral_conversions', 'adt', 'average_los', 'triple_check', 'uda_audit', 'census',
+  'assessment_type', 'hospital_tracker', 'bed_setup', 'drug_quote', 'global_adt',
+] as const;
+export type UaExportKind = (typeof UA_EXPORT_KINDS)[number];
+
 // Events recorded before the split carry no context or dashboard id.
 export const UA_UNSPECIFIED = 'unspecified';
 
-// A missing key is zero. Each map sums to its metric: cortexByContext to cortexQuestions, dashboardsById to dashboardViews.
+// A missing key is zero. Each map sums to its metric: cortexByContext to cortexQuestions, dashboardsById to dashboardViews,
+// exportsByKind to reportExports, reportsById to reportRuns. The last two are absent from a server older than that split.
 export interface UaBreakdownsWire {
   cortexByContext: Partial<Record<UaCortexContext | typeof UA_UNSPECIFIED, UaCountWire>>;
   dashboardsById: Partial<Record<UaDashboardId | typeof UA_UNSPECIFIED, UaCountWire>>;
+  exportsByKind?: Partial<Record<UaExportKind | typeof UA_UNSPECIFIED, UaCountWire>>;
+  // Keyed by Report Builder report id; runs recorded before the split sit under UA_UNSPECIFIED.
+  reportsById?: Record<string, UaCountWire>;
 }
 
 export interface UaUserRowWire {
@@ -200,6 +210,8 @@ export interface UaResponseWire {
   notifications: UaNotificationRatesWire;
   // Absent from a server older than the split.
   breakdowns?: UaBreakdownsWire;
+  // Names of the Public reports in breakdowns.reportsById; an id missing here is a Private or Shared report.
+  reportNames?: Record<string, string>;
   rows: readonly UaUserRowWire[];
   buildings: UaBuildingsWire;
 }
