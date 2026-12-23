@@ -16,7 +16,15 @@ export interface BaseEhrConfig {
   shouldLoadMore: boolean;
   browserAlertsToApprove?: string[];
   timeForAlert?: number;
+  /**
+   * @deprecated No longer read. The search runs unless `disableSearch` is true.
+   * To be removed from configs by a cleanup migration.
+   */
   shouldSearch?: boolean;
+  /** Epic only: `true` skips the In Basket search, which runs by default. */
+  disableSearch?: boolean;
+  /** Epic only: `true` brings back the old behavior of dropping Done rows instead of processing them. */
+  disableDoneRowsProcessing?: boolean;
 
   // SNF user fields
   snfAccountName: string;
