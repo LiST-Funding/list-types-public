@@ -12,7 +12,8 @@ export const UA_METRICS = [
 ] as const;
 export type UaMetric = (typeof UA_METRICS)[number];
 
-// A server older than these metrics omits their keys from every per-metric record.
+// A server older than these metrics omits their keys from every per-metric record. Absent is not zero, and a consumer built without
+// strictNullChecks gets no compile guard. Every metric added after the original nine goes here too, and never leaves.
 export const UA_ADDED_METRICS = ['reportRuns', 'reportExports', 'dischargePlanUpdates', 'pdpmCaseOpens'] as const satisfies readonly UaMetric[];
 export type UaAddedMetric = (typeof UA_ADDED_METRICS)[number];
 export type UaMetricRecord<T> = Record<Exclude<UaMetric, UaAddedMetric>, T> & Partial<Record<UaAddedMetric, T>>;
@@ -127,7 +128,8 @@ export const UA_EXPORT_KINDS = [
 ] as const;
 export type UaExportKind = (typeof UA_EXPORT_KINDS)[number];
 
-// Request header with a UaDashboardId; attribution is client-asserted, so counts built on it are best effort.
+// Sent as 'kpi' on the KPI Dashboard's own table GETs so they are not also counted as KPI Reports views. Manager or KPI attribution
+// is the request body field `dashboard`; both are client-asserted, so counts built on them are best effort.
 export const UA_DASHBOARD_HEADER = 'X-UA-Dashboard';
 
 // No detail recorded: before the split, or from a route that does not tag one.
@@ -145,7 +147,7 @@ export interface UaBreakdownsWire {
   cortexByContext: Partial<Record<UaBreakdownKey<UaCortexContext>, UaCountWire>>;
   dashboardsById: Partial<Record<UaBreakdownKey<UaDashboardId>, UaCountWire>>;
   exportsByKind: Partial<Record<UaBreakdownKey<UaExportKind>, UaCountWire>>;
-  // Keyed by Public report id; other reports sit under UA_UNNAMED_REPORT, runs recorded before the split under UA_UNSPECIFIED.
+  // Keyed by Public report id; other reports sit under UA_UNNAMED_REPORT, runs recorded without a report id under UA_UNSPECIFIED.
   reportsById: Partial<Record<string, UaCountWire>>;
 }
 
@@ -159,7 +161,7 @@ export function uaFoldBreakdown<K extends string>(
 ): Partial<Record<UaBreakdownKey<K>, UaCountWire>> {
   const folded: Partial<Record<UaBreakdownKey<K>, UaCountWire>> = {};
   for (const [detail, count] of Object.entries(counts ?? {})) {
-    if (count === undefined) continue;
+    if (count == null) continue;
     const key = uaBreakdownKeyOf(detail, known);
     const sum = folded[key];
     folded[key] = { current: (sum?.current ?? 0) + count.current, previous: (sum?.previous ?? 0) + count.previous };
@@ -239,9 +241,9 @@ export interface UaResponseWire {
   period: UaPeriod;
   // First day with any event of UA_COLLECTING_SINCE_METRICS. Use collectingSinceByMetric for every other metric.
   collectingSince: UaDayKey;
-  // First day each live-only metric was recorded in its current shape; bounds both its total and its breakdown.
-  // A metric with no events yet reports today. Absent from an older server, never partly filled.
-  collectingSinceByMetric?: Record<UaLiveOnlyMetric, UaDayKey>;
+  // Day of each live-only metric's first event in its current shape; recording can have gaps after it. Bounds its total and breakdown.
+  // A metric with no events yet reports today. A missing key, or no map from an older server, falls back to collectingSince.
+  collectingSinceByMetric?: Partial<Record<UaLiveOnlyMetric, UaDayKey>>;
   // The role groups that filtered this response, distinct and in UA_ROLE_GROUPS order; empty = every role, also when all groups were sent.
   // Absent from a server older than the filter.
   roleGroups?: readonly UaRoleGroup[];

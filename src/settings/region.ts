@@ -55,6 +55,6 @@ export interface RegionUiSettings {
   /** Whether the AI decision logic UI is shown for this region. Display gate only — the AI pipeline runs regardless. Absent ⇒ disabled. */
   aiDecisionLogicEnabled?: boolean;
 
-  /** User Analytics cards this region does not show. Display only, the data is still sent. Stored ids outside UA_CARDS are ignored. */
+  /** User Analytics cards this region does not show. Display only, the data is still sent. Stored as sent; readers ignore ids outside UA_CARDS. */
   userAnalyticsHiddenCards?: readonly UaCardId[];
 }

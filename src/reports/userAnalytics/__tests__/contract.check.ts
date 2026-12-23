@@ -16,6 +16,7 @@ import {
   UA_UNNAMED_REPORT,
   UA_UNSPECIFIED,
   UaActivityBucket,
+  UaAddedMetric,
   UaBreakdownsWire,
   UaBuildingsWire,
   UaCardId,
@@ -31,6 +32,7 @@ import {
   UaSeriesPairWire,
   uaActiveMinDays,
   uaActivityBucketOf,
+  uaBreakdownKeyOf,
   uaFoldBreakdown,
   uaRoleGroupOf,
 } from '../index';
@@ -47,7 +49,11 @@ assertType<Equal<UaLiveOnlyMetric,
   'logins' | 'cortexQuestions' | 'notifications' | 'dashboardViews' | 'reportRuns' | 'reportExports' | 'dischargePlanUpdates' | 'pdpmCaseOpens'>>();
 assertType<Equal<UaCortexContext, 'referral' | 'pdpm' | 'pre_auth' | 'report_builder'>>();
 assertType<Equal<UaDashboardId, 'manager' | 'kpi' | 'complai' | 'mds' | 'corporate_overview' | 'bed_board' | 'trends' | 'kpi_reports'>>();
-assertType<Equal<UaResponseWire['collectingSinceByMetric'], Record<UaLiveOnlyMetric, string> | undefined>>();
+assertType<Equal<UaResponseWire['collectingSinceByMetric'], Partial<Record<UaLiveOnlyMetric, string>> | undefined>>();
+// Fails when a metric joins UA_METRICS without joining UA_ADDED_METRICS: it would become a required key older servers do not send.
+assertType<Equal<Exclude<UaMetric, UaAddedMetric>,
+  'logins' | 'pccPushes' | 'referralResponses' | 'eligibilityChecks' | 'cortexQuestions' | 'messages' | 'notifications'
+  | 'dashboardViews' | 'referralOpens'>>();
 assertType<Equal<UaExportKind,
   'kpi' | 'trends' | 'referrals_summary' | 'referral_conversions' | 'adt' | 'average_los' | 'triple_check' | 'uda_audit' | 'census'
   | 'assessment_type' | 'hospital_tracker' | 'bed_setup' | 'drug_quote' | 'global_adt'>>();
@@ -83,7 +89,6 @@ export const badExportKind: UaBreakdownsWire = { cortexByContext: {}, dashboards
 export const badContext: UaBreakdownsWire = { cortexByContext: { complai: { current: 1, previous: 0 } }, dashboardsById: {}, exportsByKind: {}, reportsById: {} };
 // @ts-expect-error only live-only metrics carry their own start day
 export const badSince: keyof NonNullable<UaResponseWire['collectingSinceByMetric']> = 'messages';
-// @ts-expect-error every live-only metric is present when the map is
 export const partialSince: UaResponseWire['collectingSinceByMetric'] = { logins: '2026-12-01' };
 // @ts-expect-error hidden card ids are a closed union
 export const badHiddenCard: UaResponseWire['hiddenCards'] = ['revenue'];
@@ -133,12 +138,20 @@ const storedKeys: readonly string[] = [...UA_CORTEX_CONTEXTS, ...UA_DASHBOARD_ID
 equal([UA_UNSPECIFIED, UA_OTHER, UA_UNNAMED_REPORT].some((sentinel) => storedKeys.includes(sentinel)), false, 'sentinels never collide with a key');
 
 const count = (current: number): { current: number; previous: number } => ({ current, previous: 1 });
-equal(
-  JSON.stringify(uaFoldBreakdown({ pdpm: count(1), newer: count(2), other: count(3), unspecified: count(4) }, UA_CORTEX_CONTEXTS)),
-  JSON.stringify({ pdpm: count(1), other: { current: 5, previous: 2 }, unspecified: count(4) }),
-  'unknown keys fold into other, never into unspecified',
-);
-equal(JSON.stringify(uaFoldBreakdown(undefined, UA_CORTEX_CONTEXTS)), '{}', 'an absent map folds to empty');
+const folded = uaFoldBreakdown({ pdpm: count(1), newer: count(2), other: count(3), unspecified: count(4) }, UA_CORTEX_CONTEXTS);
+equal(Object.keys(folded).sort().join(','), 'other,pdpm,unspecified', 'folded keys');
+equal(`${folded.pdpm?.current}/${folded.pdpm?.previous}`, '1/1', 'a known key keeps its count');
+equal(`${folded.other?.current}/${folded.other?.previous}`, '5/2', 'unknown keys fold into other');
+equal(`${folded.unspecified?.current}/${folded.unspecified?.previous}`, '4/1', 'unknown keys never fold into unspecified');
+equal(Object.keys(uaFoldBreakdown(undefined, UA_CORTEX_CONTEXTS)).length, 0, 'an absent map folds to empty');
+const withNullCount = JSON.parse('{"pdpm":null,"referral":{"current":2,"previous":0}}') as Partial<Record<string, { current: number; previous: number }>>;
+equal(Object.keys(uaFoldBreakdown(withNullCount, UA_CORTEX_CONTEXTS)).join(','), 'referral', 'a null count is skipped, not thrown on');
+equal(uaBreakdownKeyOf(null, UA_CORTEX_CONTEXTS), UA_UNSPECIFIED, 'null detail is unspecified');
+equal(uaBreakdownKeyOf(undefined, UA_CORTEX_CONTEXTS), UA_UNSPECIFIED, 'undefined detail is unspecified');
+equal(uaBreakdownKeyOf(UA_UNSPECIFIED, UA_CORTEX_CONTEXTS), UA_UNSPECIFIED, 'stored unspecified stays unspecified');
+equal(uaBreakdownKeyOf('pdpm', UA_CORTEX_CONTEXTS), 'pdpm', 'a known detail keeps its key');
+equal(uaBreakdownKeyOf('newer', UA_CORTEX_CONTEXTS), UA_OTHER, 'an unknown detail is other');
+equal(uaBreakdownKeyOf(UA_OTHER, UA_CORTEX_CONTEXTS), UA_OTHER, 'stored other stays other');
 equal(UA_LIVE_ONLY_METRICS.every((m) => (UA_METRICS as readonly string[]).includes(m)), true, 'live-only metrics are metrics');
 
 equal([141, 142, 144, 145, 133, 132, 134, 135, 136, 151, 152].map(uaRoleGroupOf).join(','),
