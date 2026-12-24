@@ -21,6 +21,10 @@ export type FilterType = typeof FILTER_TYPES[number];
 export const MONITORING_CHECK_TYPES = ['order', 'medication', 'diagnosis', 'payer', 'pdpm', 'carePlan', 'assessment', 'assessmentResponse', 'advancedDirective', 'progressNote', 'vitals', 'labResult'] as const;
 export type MonitoringCheckType = typeof MONITORING_CHECK_TYPES[number];
 
+// Patient columns a report can show or hide, in table order.
+export const PATIENT_COLUMNS = ['room', 'age', 'dob', 'gender'] as const;
+export type PatientColumn = typeof PATIENT_COLUMNS[number];
+
 // Time window: only rows whose start date falls inside it count. Absent means no limit,
 // i.e. the mirror's own window. Every filter and check carries one; census ignores it.
 export const LOOKBACK_UNITS = ['day', 'week', 'month'] as const;
