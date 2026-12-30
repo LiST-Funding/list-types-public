@@ -126,12 +126,12 @@ export const missingTotals: UaEsignWire['totals'] = { sent: 0, notDelivered: 0, 
 // @ts-expect-error a creator can be missing
 export const creatorCount = (esign: UaEsignWire): number => esign.byCreator['any-user-id'];
 
-export const installReport: UaAppReportWire = { kind: 'install', device: 'ios' };
-export const failureReport: UaAppReportWire = { kind: 'push_enable_failed', device: 'desktop', reason: 'blocked' };
+export const installReport: UaAppReportWire = { kind: 'install', device: 'iphone' };
+export const failureReport: UaAppReportWire = { kind: 'push_enable_failed', device: 'windows', reason: 'blocked' };
 // @ts-expect-error a failure names its reason
-export const failureWithoutReason: UaAppReportWire = { kind: 'push_enable_failed', device: 'desktop' };
+export const failureWithoutReason: UaAppReportWire = { kind: 'push_enable_failed', device: 'windows' };
 // @ts-expect-error an install has no reason
-export const installWithReason: UaAppReportWire = { kind: 'install', device: 'ios', reason: 'blocked' };
+export const installWithReason: UaAppReportWire = { kind: 'install', device: 'iphone', reason: 'blocked' };
 export const frozenPair = (pair: UaSeriesPairWire): void => {
   // @ts-expect-error wire arrays are readonly
   pair.current.push(1);
@@ -163,7 +163,7 @@ equal(UA_COLLECTING_SINCE_METRICS.join(','), 'logins,cortexQuestions,notificatio
 equal(UA_CORTEX_CONTEXTS.join(','), 'referral,pdpm,pre_auth,report_builder', 'cortex context order');
 equal(UA_DASHBOARD_IDS.join(','), 'manager,kpi,complai,mds,corporate_overview,bed_board,trends,kpi_reports', 'dashboard order');
 equal(UA_ESIGN_OUTCOMES.join(','), 'sent,notDelivered,cancelled,notSent', 'e-sign outcome order');
-equal(UA_APP_DEVICES.join(','), 'ios,android,desktop', 'app device order');
+equal(UA_APP_DEVICES.join(','), 'iphone,ipad,android,other_mobile,mac,windows,other_computer', 'app device order');
 equal(UA_PUSH_FAILURE_REASONS.join(','), 'blocked,unsupported,timeout,not_saved', 'push failure reason order');
 equal(UA_PUSH_TYPES.join(','), 'newReferral,newMessageFromHospital,newMessageFromClient,unhandledReferralAlert,notifyOnComment,notifyOnStatusChange', 'push type order');
 equal(UA_METRICS.some((metric) => (metric as string) === 'esignRequests'), false, 'the e-sign card is not a metric');

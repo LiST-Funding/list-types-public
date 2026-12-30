@@ -252,7 +252,7 @@ export interface UaEsignWire {
 }
 
 // Append only: devices and reasons are stored on user_activity_events.
-export const UA_APP_DEVICES = ['ios', 'android', 'desktop'] as const;
+export const UA_APP_DEVICES = ['iphone', 'ipad', 'android', 'other_mobile', 'mac', 'windows', 'other_computer'] as const;
 export type UaAppDevice = (typeof UA_APP_DEVICES)[number];
 export const UA_PUSH_FAILURE_REASONS = ['blocked', 'unsupported', 'timeout', 'not_saved'] as const;
 export type UaPushFailureReason = (typeof UA_PUSH_FAILURE_REASONS)[number];
