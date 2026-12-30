@@ -22,7 +22,8 @@ export type UaMetricRecord<T> = Record<Exclude<UaMetric, UaAddedMetric>, T> & Pa
 export const UA_CARDS = [
   'logins', 'activeDays', 'referralOpens', 'pccPushes', 'referralResponses', 'eligibilityChecks', 'cortexQuestions', 'messages',
   'notifications', 'dashboardViews', 'reportRuns', 'reportExports', 'dischargePlanUpdates', 'pdpmCaseOpens', 'esignRequests',
-] as const satisfies readonly (UaMetric | 'activeDays' | 'esignRequests')[];
+  'appInstalls', 'appNotifications',
+] as const satisfies readonly (UaMetric | 'activeDays' | 'esignRequests' | 'appInstalls' | 'appNotifications')[];
 export type UaCardId = (typeof UA_CARDS)[number];
 
 // Metrics without full history: counts before a metric's collectingSinceByMetric day are missing or only partly backfilled,
@@ -250,6 +251,41 @@ export interface UaEsignWire {
   byCreator: Partial<Record<string, number>>;
 }
 
+// Append only: devices and reasons are stored on user_activity_events.
+export const UA_APP_DEVICES = ['iphone', 'ipad', 'android', 'other_mobile', 'mac', 'windows', 'other_computer'] as const;
+export type UaAppDevice = (typeof UA_APP_DEVICES)[number];
+export const UA_PUSH_FAILURE_REASONS = ['blocked', 'unsupported', 'timeout', 'not_saved'] as const;
+export type UaPushFailureReason = (typeof UA_PUSH_FAILURE_REASONS)[number];
+
+// The notification types a user can receive as push; the pre-auth reminder has no push.
+export const UA_PUSH_TYPES = [
+  'newReferral', 'newMessageFromHospital', 'newMessageFromClient', 'unhandledReferralAlert', 'notifyOnComment', 'notifyOnStatusChange',
+] as const;
+export type UaPushType = (typeof UA_PUSH_TYPES)[number];
+
+// Body of the report a signed-in browser sends about the installed web app.
+export type UaAppReportWire =
+  | { kind: 'install'; device: UaAppDevice }
+  | { kind: 'push_enable_failed'; device: UaAppDevice; reason: UaPushFailureReason };
+
+// Counts the users in rows. Installs in the period and failures follow the period; every other count is as of now.
+export interface UaAppWire {
+  // First day an install or a failure could be recorded: earlier zeros are not real.
+  collectingSince?: UaDayKey;
+  // First opens as an installed app per day of days, one per user and device kind.
+  installsByDay: Record<UaAppDevice, readonly number[]>;
+  // userId to first opens in the period; users with none are absent.
+  installsByUser: Record<string, number>;
+  installedUsers: number;
+  // Users with a usable device and at least one push type on.
+  pushOnUsers: number;
+  pushOnByType: Record<UaPushType, number>;
+  // userId to push types on; users with none are absent.
+  pushTypesByUser: Record<string, number>;
+  // Users with a failure in the period and still no usable device, each once under the latest reason.
+  pushFailedUsersByReason: Record<UaPushFailureReason, number>;
+}
+
 export interface UaResponseWire {
   period: UaPeriod;
   // First day with any event of UA_COLLECTING_SINCE_METRICS. Use collectingSinceByMetric for every other metric.
@@ -280,6 +316,8 @@ export interface UaResponseWire {
   hiddenCards?: readonly UaCardId[];
   // Absent when the region's e-sign product is off, the read timed out, or the server is older than the card.
   esign?: UaEsignWire;
+  // Absent from an older server and when the counts could not be read: hide both app cards.
+  app?: UaAppWire;
   rows: readonly UaUserRowWire[];
   buildings: UaBuildingsWire;
 }
