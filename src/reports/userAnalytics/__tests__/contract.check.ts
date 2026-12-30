@@ -68,6 +68,8 @@ assertType<Equal<UaExportKind,
 assertType<Equal<UaCardId, UaMetric | 'activeDays' | 'esignRequests' | 'appInstalls' | 'appNotifications'>>();
 assertType<Equal<UaEsignOutcome, 'sent' | 'notDelivered' | 'cancelled' | 'notSent'>>();
 assertType<Equal<UaResponseWire['esign'], UaEsignWire | undefined>>();
+assertType<Equal<UaResponseWire['esignUnavailable'], true | undefined>>();
+assertType<Equal<Extract<UaMetric, 'esignRequests'>, never>>();
 assertType<Equal<UaResponseWire['app'], UaAppWire | undefined>>();
 assertType<Equal<UaResponseWire['hiddenCards'], readonly UaCardId[] | undefined>>();
 assertType<Equal<RegionUiSettings['userAnalyticsHiddenCards'], readonly UaCardId[] | undefined>>();
@@ -123,6 +125,9 @@ export const esignBlock: UaEsignWire = {
 export const missingOutcome: UaEsignWire['byDay'] = { sent: [], notDelivered: [], cancelled: [] };
 // @ts-expect-error signed and created are part of the totals
 export const missingTotals: UaEsignWire['totals'] = { sent: 0, notDelivered: 0, cancelled: 0, notSent: 0 };
+// @ts-expect-error totals keys are closed
+export const unknownTotal: UaEsignWire['totals'] = { sent: 0, notDelivered: 0, cancelled: 0, notSent: 0, created: 0, signed: 0, expired: 0 };
+export const timedOutEsign: Pick<UaResponseWire, 'esign' | 'esignUnavailable'> = { esignUnavailable: true };
 // @ts-expect-error a creator can be missing
 export const creatorCount = (esign: UaEsignWire): number => esign.byCreator['any-user-id'];
 
@@ -135,6 +140,10 @@ export const installWithReason: UaAppReportWire = { kind: 'install', device: 'ip
 export const frozenPair = (pair: UaSeriesPairWire): void => {
   // @ts-expect-error wire arrays are readonly
   pair.current.push(1);
+};
+export const frozenEsign = (esign: UaEsignWire): void => {
+  // @ts-expect-error per-day outcome arrays are readonly
+  esign.byDay.sent.push(1);
 };
 
 let failures = 0;
@@ -166,7 +175,6 @@ equal(UA_ESIGN_OUTCOMES.join(','), 'sent,notDelivered,cancelled,notSent', 'e-sig
 equal(UA_APP_DEVICES.join(','), 'iphone,ipad,android,other_mobile,mac,windows,other_computer', 'app device order');
 equal(UA_PUSH_FAILURE_REASONS.join(','), 'blocked,unsupported,timeout,not_saved', 'push failure reason order');
 equal(UA_PUSH_TYPES.join(','), 'newReferral,newMessageFromHospital,newMessageFromClient,unhandledReferralAlert,notifyOnComment,notifyOnStatusChange', 'push type order');
-equal(UA_METRICS.some((metric) => (metric as string) === 'esignRequests'), false, 'the e-sign card is not a metric');
 equal(UA_EXPORT_KINDS.join(','), 'kpi,trends,referrals_summary,referral_conversions,adt,average_los,triple_check,uda_audit,census,assessment_type,hospital_tracker,bed_setup,drug_quote,global_adt', 'export kind order');
 const storedKeys: readonly string[] = [...UA_CORTEX_CONTEXTS, ...UA_DASHBOARD_IDS, ...UA_EXPORT_KINDS];
 equal([UA_UNSPECIFIED, UA_OTHER, UA_UNNAMED_REPORT].some((sentinel) => storedKeys.includes(sentinel)), false, 'sentinels never collide with a key');

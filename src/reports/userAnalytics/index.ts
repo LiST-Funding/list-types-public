@@ -69,9 +69,10 @@ export type UaIsoInstant = string;
 export interface UaRequestWire {
   period: UaPeriod;
   // Omitted or empty = every active facility in the caller's scope; an id outside that scope is a 400 with code UA_FACILITY_OUT_OF_SCOPE.
+  // One difference: for a viewer of the whole region, esign counts requests with no facility only when this is omitted or empty.
   facilityIds?: readonly number[];
   // Omitted or empty = every role. Every per-user aggregate covers only the users in these groups;
-  // buildings, collectingSince and collectingSinceByMetric do not follow this filter.
+  // buildings, collectingSince, collectingSinceByMetric and the byDay and totals of esign do not follow this filter.
   roleGroups?: readonly UaRoleGroup[];
   // Only exactly true skips the buildings queries; buildings then comes back empty with skipped: true.
   skipBuildings?: boolean;
@@ -238,14 +239,21 @@ export interface UaNotificationRatesWire {
   smsPerUserPerDay: number;
 }
 
+// Each request has one outcome, from its state when the report is read, so a past day can change and a deleted request drops out.
+//   cancelled: the request was cancelled.
+//   notSent: waiting for pre-fill, no link was sent yet. This is not a failed send.
+//   notDelivered: still open, and the last email or text to a signer who has not signed failed.
+//   sent: every other request, including fully signed ones.
+// The first match in that order wins. Closed list: both consumers reject an unknown or missing outcome, so a new state ships as its own optional field.
 export const UA_ESIGN_OUTCOMES = ['sent', 'notDelivered', 'cancelled', 'notSent'] as const;
 export type UaEsignOutcome = (typeof UA_ESIGN_OUTCOMES)[number];
 
-// E-sign requests created in the current window, whoever created them. Each request has exactly one outcome.
+// E-sign requests created in the current window. byDay and totals count every creator and ignore roleGroups; byCreator covers only the users in rows.
+// Requests with no facility count only for a viewer of the whole region with facilityIds omitted or empty; otherwise only the facilities in scope count.
 export interface UaEsignWire {
-  // Indexed like days; the four arrays of a day sum to the requests created that day.
+  // Each array has days.length entries; the outcome arrays of a day sum to the requests created that day.
   byDay: Record<UaEsignOutcome, readonly number[]>;
-  // created = the four outcomes together. signed = fully signed requests, all of them counted in sent.
+  // created = all outcomes together. signed = fully signed requests, all of them counted in sent.
   totals: Record<UaEsignOutcome | 'created' | 'signed', number>;
   // Requests created per userId in rows. Other creators are left out, so it can sum to less than created.
   byCreator: Partial<Record<string, number>>;
@@ -314,8 +322,10 @@ export interface UaResponseWire {
   reportNames?: Partial<Record<string, string>>;
   // Cards the region's client settings hide; absent or empty shows every card. Display only: the hidden cards' numbers are still sent.
   hiddenCards?: readonly UaCardId[];
-  // Absent when the region's e-sign product is off, the read timed out, or the server is older than the card.
+  // Absent when the region's e-sign product is off, the read timed out (esignUnavailable is set), or the server is older than the card.
   esign?: UaEsignWire;
+  // true = the e-sign reads timed out: esign is absent and the rest of the response is valid.
+  esignUnavailable?: true;
   // Absent from an older server and when the counts could not be read: hide both app cards.
   app?: UaAppWire;
   rows: readonly UaUserRowWire[];
