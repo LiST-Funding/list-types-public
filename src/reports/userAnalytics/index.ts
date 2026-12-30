@@ -19,6 +19,7 @@ export type UaAddedMetric = (typeof UA_ADDED_METRICS)[number];
 export type UaMetricRecord<T> = Record<Exclude<UaMetric, UaAddedMetric>, T> & Partial<Record<UaAddedMetric, T>>;
 
 // Stored in region uiSettings.userAnalyticsHiddenCards: append only, a renamed or removed id shows its card again where it was hidden.
+// A region that never saved a list hides every card. Once a list is saved, a card added later shows until it is turned off.
 export const UA_CARDS = [
   'logins', 'activeDays', 'referralOpens', 'pccPushes', 'referralResponses', 'eligibilityChecks', 'cortexQuestions', 'messages',
   'notifications', 'dashboardViews', 'reportRuns', 'reportExports', 'dischargePlanUpdates', 'pdpmCaseOpens', 'esignRequests',
@@ -242,9 +243,10 @@ export interface UaNotificationRatesWire {
 // Each request has one outcome, from its state when the report is read, so a past day can change and a deleted request drops out.
 //   cancelled: the request was cancelled.
 //   notSent: waiting for pre-fill, no link was sent yet. This is not a failed send.
-//   notDelivered: still open, and the last email or text to a signer who has not signed failed.
+//   notDelivered: still open, and the last email to a signer who has not signed failed, or the last text where the region sends texts.
 //   sent: every other request, including fully signed ones.
-// The first match in that order wins. Closed list: both consumers reject an unknown or missing outcome, so a new state ships as its own optional field.
+// The first match in the order listed above wins. Closed list: a consumer drops an outcome it does not know, so its bars would no longer sum to
+// created, and rejects a missing one. A new state ships as its own optional field.
 export const UA_ESIGN_OUTCOMES = ['sent', 'notDelivered', 'cancelled', 'notSent'] as const;
 export type UaEsignOutcome = (typeof UA_ESIGN_OUTCOMES)[number];
 
@@ -259,7 +261,9 @@ export interface UaEsignWire {
   byCreator: Partial<Record<string, number>>;
 }
 
-// Append only: devices and reasons are stored on user_activity_events.
+// Append only: devices and reasons are stored on user_activity_events. A consumer built before a value ignores it, and one built after it rejects a
+// response without it. So a value added after the first release is an optional key in UaAppWire, and the server that accepts it deploys first.
+// The same holds for UA_PUSH_TYPES.
 export const UA_APP_DEVICES = ['iphone', 'ipad', 'android', 'other_mobile', 'mac', 'windows', 'other_computer'] as const;
 export type UaAppDevice = (typeof UA_APP_DEVICES)[number];
 export const UA_PUSH_FAILURE_REASONS = ['blocked', 'unsupported', 'timeout', 'not_saved'] as const;
@@ -271,25 +275,29 @@ export const UA_PUSH_TYPES = [
 ] as const;
 export type UaPushType = (typeof UA_PUSH_TYPES)[number];
 
-// Body of the report a signed-in browser sends about the installed web app.
+// Body of POST snfs/app-usage, sent by a signed-in browser about the installed web app. The user and region come from the session, never the body.
+// Safe to repeat: one install is kept per user and device, one failure per user, device, reason and Eastern day.
+// Answers 204, 400 for a body outside this type, 429 when the user sends too many.
 export type UaAppReportWire =
   | { kind: 'install'; device: UaAppDevice }
   | { kind: 'push_enable_failed'; device: UaAppDevice; reason: UaPushFailureReason };
 
-// Counts the users in rows. Installs in the period and failures follow the period; every other count is as of now.
+// Counts the users in rows. installsByDay, installsByUser and pushFailedUsersByReason follow the period; every other count is as of now.
+// Reported by the browser, so treat it as usage data and never as proof. Push can be on in a browser tab, so pushOnUsers can exceed installedUsers.
 export interface UaAppWire {
-  // First day an install or a failure could be recorded: earlier zeros are not real.
+  // Day of the first recorded install or failure: earlier zeros are not real. Absent when nothing was recorded yet.
   collectingSince?: UaDayKey;
-  // First opens as an installed app per day of days, one per user and device kind.
+  // Each array has days.length entries. First opens as an installed app, one per user and device kind.
   installsByDay: Record<UaAppDevice, readonly number[]>;
   // userId to first opens in the period; users with none are absent.
-  installsByUser: Record<string, number>;
+  installsByUser: Partial<Record<string, number>>;
+  // Users with an install in the last 395 days, on any device: older reports are deleted.
   installedUsers: number;
   // Users with a usable device and at least one push type on.
   pushOnUsers: number;
   pushOnByType: Record<UaPushType, number>;
   // userId to push types on; users with none are absent.
-  pushTypesByUser: Record<string, number>;
+  pushTypesByUser: Partial<Record<string, number>>;
   // Users with a failure in the period and still no usable device, each once under the latest reason.
   pushFailedUsersByReason: Record<UaPushFailureReason, number>;
 }
@@ -320,14 +328,17 @@ export interface UaResponseWire {
   // Names of the Public reports in breakdowns.reportsById. Absent = the name lookup failed, so UA_UNNAMED_REPORT may include Public reports.
   // Names are written by users and not unique: key by id, and escape names in CSV and HTML.
   reportNames?: Partial<Record<string, string>>;
-  // Cards the region's client settings hide; absent or empty shows every card. Display only: the hidden cards' numbers are still sent.
+  // Cards to hide, with the never-saved rule of UA_CARDS already applied: empty shows every card. Absent only from a server older than the setting.
+  // The server may leave out esign and app when their cards are hidden; every other hidden card's numbers are still sent.
   hiddenCards?: readonly UaCardId[];
-  // Absent when the region's e-sign product is off, the read timed out (esignUnavailable is set), or the server is older than the card.
+  // Absent when the region's e-sign product is off, its card is hidden, a read timed out (esignUnavailable is set), or the server is older than the card.
   esign?: UaEsignWire;
-  // true = the e-sign reads timed out: esign is absent and the rest of the response is valid.
+  // true = the check of the e-sign product or a read of its requests timed out, so the region may not have e-sign at all: esign is absent and the rest of the response is valid.
   esignUnavailable?: true;
-  // Absent from an older server and when the counts could not be read: hide both app cards.
+  // Absent when both app cards are hidden, a read failed (appUnavailable is set), or the server is older than the cards.
   app?: UaAppWire;
+  // true = an app read failed or timed out: app is absent and the rest of the response is valid. Say so on both cards, never show zeros.
+  appUnavailable?: true;
   rows: readonly UaUserRowWire[];
   buildings: UaBuildingsWire;
 }

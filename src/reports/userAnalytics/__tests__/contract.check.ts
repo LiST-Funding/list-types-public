@@ -27,6 +27,7 @@ import {
   UaCortexContext,
   UaDashboardId,
   UaErrorWire,
+  UaAppDevice,
   UaAppReportWire,
   UaAppWire,
   UaEsignOutcome,
@@ -35,6 +36,8 @@ import {
   UaLiveOnlyMetric,
   UaMetric,
   UaPeriod,
+  UaPushFailureReason,
+  UaPushType,
   UaRequestWire,
   UaResponseWire,
   UaSeriesPairWire,
@@ -71,6 +74,10 @@ assertType<Equal<UaResponseWire['esign'], UaEsignWire | undefined>>();
 assertType<Equal<UaResponseWire['esignUnavailable'], true | undefined>>();
 assertType<Equal<Extract<UaMetric, 'esignRequests'>, never>>();
 assertType<Equal<UaResponseWire['app'], UaAppWire | undefined>>();
+assertType<Equal<UaResponseWire['appUnavailable'], true | undefined>>();
+assertType<Equal<keyof UaAppWire['installsByDay'], UaAppDevice>>();
+assertType<Equal<keyof UaAppWire['pushOnByType'], UaPushType>>();
+assertType<Equal<keyof UaAppWire['pushFailedUsersByReason'], UaPushFailureReason>>();
 assertType<Equal<UaResponseWire['hiddenCards'], readonly UaCardId[] | undefined>>();
 assertType<Equal<RegionUiSettings['userAnalyticsHiddenCards'], readonly UaCardId[] | undefined>>();
 assertType<Equal<typeof UA_UNSPECIFIED, 'unspecified'>>();
@@ -130,6 +137,21 @@ export const unknownTotal: UaEsignWire['totals'] = { sent: 0, notDelivered: 0, c
 export const timedOutEsign: Pick<UaResponseWire, 'esign' | 'esignUnavailable'> = { esignUnavailable: true };
 // @ts-expect-error a creator can be missing
 export const creatorCount = (esign: UaEsignWire): number => esign.byCreator['any-user-id'];
+
+export const appBlock: UaAppWire = {
+  installsByDay: { iphone: [1], ipad: [0], android: [0], other_mobile: [0], mac: [0], windows: [0], other_computer: [0] },
+  installsByUser: { 'any-user-id': 1 },
+  installedUsers: 1,
+  pushOnUsers: 1,
+  pushOnByType: { newReferral: 1, newMessageFromHospital: 0, newMessageFromClient: 0, unhandledReferralAlert: 0, notifyOnComment: 0, notifyOnStatusChange: 0 },
+  pushTypesByUser: { 'any-user-id': 1 },
+  pushFailedUsersByReason: { blocked: 0, unsupported: 0, timeout: 0, not_saved: 0 },
+};
+export const failedApp: Pick<UaResponseWire, 'app' | 'appUnavailable'> = { appUnavailable: true };
+// @ts-expect-error a user with no install is absent from the map
+export const userInstalls = (app: UaAppWire): number => app.installsByUser['any-user-id'];
+// @ts-expect-error a user with no push type on is absent from the map
+export const userPushTypes = (app: UaAppWire): number => app.pushTypesByUser['any-user-id'];
 
 export const installReport: UaAppReportWire = { kind: 'install', device: 'iphone' };
 export const failureReport: UaAppReportWire = { kind: 'push_enable_failed', device: 'windows', reason: 'blocked' };
