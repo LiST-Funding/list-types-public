@@ -21,8 +21,8 @@ export type UaMetricRecord<T> = Record<Exclude<UaMetric, UaAddedMetric>, T> & Pa
 // Stored in region uiSettings.userAnalyticsHiddenCards: append only, a renamed or removed id shows its card again where it was hidden.
 export const UA_CARDS = [
   'logins', 'activeDays', 'referralOpens', 'pccPushes', 'referralResponses', 'eligibilityChecks', 'cortexQuestions', 'messages',
-  'notifications', 'dashboardViews', 'reportRuns', 'reportExports', 'dischargePlanUpdates', 'pdpmCaseOpens',
-] as const satisfies readonly (UaMetric | 'activeDays')[];
+  'notifications', 'dashboardViews', 'reportRuns', 'reportExports', 'dischargePlanUpdates', 'pdpmCaseOpens', 'esignRequests',
+] as const satisfies readonly (UaMetric | 'activeDays' | 'esignRequests')[];
 export type UaCardId = (typeof UA_CARDS)[number];
 
 // Metrics without full history: counts before a metric's collectingSinceByMetric day are missing or only partly backfilled,
@@ -237,6 +237,19 @@ export interface UaNotificationRatesWire {
   smsPerUserPerDay: number;
 }
 
+export const UA_ESIGN_OUTCOMES = ['sent', 'notDelivered', 'cancelled', 'notSent'] as const;
+export type UaEsignOutcome = (typeof UA_ESIGN_OUTCOMES)[number];
+
+// E-sign requests created in the current window, whoever created them. Each request has exactly one outcome.
+export interface UaEsignWire {
+  // Indexed like days; the four arrays of a day sum to the requests created that day.
+  byDay: Record<UaEsignOutcome, readonly number[]>;
+  // created = the four outcomes together. signed = fully signed requests, all of them counted in sent.
+  totals: Record<UaEsignOutcome | 'created' | 'signed', number>;
+  // Requests created per userId in rows. Other creators are left out, so it can sum to less than created.
+  byCreator: Partial<Record<string, number>>;
+}
+
 export interface UaResponseWire {
   period: UaPeriod;
   // First day with any event of UA_COLLECTING_SINCE_METRICS. Use collectingSinceByMetric for every other metric.
@@ -265,6 +278,8 @@ export interface UaResponseWire {
   reportNames?: Partial<Record<string, string>>;
   // Cards the region's client settings hide; absent or empty shows every card. Display only: the hidden cards' numbers are still sent.
   hiddenCards?: readonly UaCardId[];
+  // Absent when the region's e-sign product is off, the read timed out, or the server is older than the card.
+  esign?: UaEsignWire;
   rows: readonly UaUserRowWire[];
   buildings: UaBuildingsWire;
 }

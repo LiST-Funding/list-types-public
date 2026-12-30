@@ -8,6 +8,7 @@ import {
   UA_CORTEX_CONTEXTS,
   UA_DASHBOARD_HEADER,
   UA_DASHBOARD_IDS,
+  UA_ESIGN_OUTCOMES,
   UA_EXPORT_KINDS,
   UA_LIVE_ONLY_METRICS,
   UA_METRICS,
@@ -23,6 +24,8 @@ import {
   UaCortexContext,
   UaDashboardId,
   UaErrorWire,
+  UaEsignOutcome,
+  UaEsignWire,
   UaExportKind,
   UaLiveOnlyMetric,
   UaMetric,
@@ -57,7 +60,9 @@ assertType<Equal<Exclude<UaMetric, UaAddedMetric>,
 assertType<Equal<UaExportKind,
   'kpi' | 'trends' | 'referrals_summary' | 'referral_conversions' | 'adt' | 'average_los' | 'triple_check' | 'uda_audit' | 'census'
   | 'assessment_type' | 'hospital_tracker' | 'bed_setup' | 'drug_quote' | 'global_adt'>>();
-assertType<Equal<UaCardId, UaMetric | 'activeDays'>>();
+assertType<Equal<UaCardId, UaMetric | 'activeDays' | 'esignRequests'>>();
+assertType<Equal<UaEsignOutcome, 'sent' | 'notDelivered' | 'cancelled' | 'notSent'>>();
+assertType<Equal<UaResponseWire['esign'], UaEsignWire | undefined>>();
 assertType<Equal<UaResponseWire['hiddenCards'], readonly UaCardId[] | undefined>>();
 assertType<Equal<RegionUiSettings['userAnalyticsHiddenCards'], readonly UaCardId[] | undefined>>();
 assertType<Equal<typeof UA_UNSPECIFIED, 'unspecified'>>();
@@ -103,6 +108,17 @@ export const badGroup: UaRequestWire = { period: '7d', roleGroups: ['other'] };
 export const badPeriod: UaRequestWire = { period: '90d' };
 // @ts-expect-error error code is a closed literal
 export const badCode: UaErrorWire = { error: 'x', code: 'forbidden' };
+export const esignBlock: UaEsignWire = {
+  byDay: { sent: [2, 0], notDelivered: [1, 0], cancelled: [0, 1], notSent: [0, 0] },
+  totals: { sent: 2, notDelivered: 1, cancelled: 1, notSent: 0, created: 4, signed: 1 },
+  byCreator: { 'any-user-id': 4 },
+};
+// @ts-expect-error every outcome has its per-day array
+export const missingOutcome: UaEsignWire['byDay'] = { sent: [], notDelivered: [], cancelled: [] };
+// @ts-expect-error signed and created are part of the totals
+export const missingTotals: UaEsignWire['totals'] = { sent: 0, notDelivered: 0, cancelled: 0, notSent: 0 };
+// @ts-expect-error a creator can be missing
+export const creatorCount = (esign: UaEsignWire): number => esign.byCreator['any-user-id'];
 export const frozenPair = (pair: UaSeriesPairWire): void => {
   // @ts-expect-error wire arrays are readonly
   pair.current.push(1);
@@ -127,12 +143,14 @@ equal(uaActivityBucketOf(2, 3), 'low', 'below threshold');
 equal(uaActivityBucketOf(3, 3), 'active', 'at threshold');
 
 equal(UA_METRICS.join(','), 'logins,pccPushes,referralResponses,eligibilityChecks,cortexQuestions,messages,notifications,dashboardViews,referralOpens,reportRuns,reportExports,dischargePlanUpdates,pdpmCaseOpens', 'metric order');
-equal(UA_CARDS.join(','), 'logins,activeDays,referralOpens,pccPushes,referralResponses,eligibilityChecks,cortexQuestions,messages,notifications,dashboardViews,reportRuns,reportExports,dischargePlanUpdates,pdpmCaseOpens', 'card order');
+equal(UA_CARDS.join(','), 'logins,activeDays,referralOpens,pccPushes,referralResponses,eligibilityChecks,cortexQuestions,messages,notifications,dashboardViews,reportRuns,reportExports,dischargePlanUpdates,pdpmCaseOpens,esignRequests', 'card order');
 equal(new Set(UA_CARDS).size, UA_CARDS.length, 'card ids are distinct');
 equal(UA_ADDED_METRICS.join(','), 'reportRuns,reportExports,dischargePlanUpdates,pdpmCaseOpens', 'metrics an older server omits');
 equal(UA_COLLECTING_SINCE_METRICS.join(','), 'logins,cortexQuestions,notifications,dashboardViews', 'collectingSince metrics are frozen');
 equal(UA_CORTEX_CONTEXTS.join(','), 'referral,pdpm,pre_auth,report_builder', 'cortex context order');
 equal(UA_DASHBOARD_IDS.join(','), 'manager,kpi,complai,mds,corporate_overview,bed_board,trends,kpi_reports', 'dashboard order');
+equal(UA_ESIGN_OUTCOMES.join(','), 'sent,notDelivered,cancelled,notSent', 'e-sign outcome order');
+equal(UA_METRICS.some((metric) => (metric as string) === 'esignRequests'), false, 'the e-sign card is not a metric');
 equal(UA_EXPORT_KINDS.join(','), 'kpi,trends,referrals_summary,referral_conversions,adt,average_los,triple_check,uda_audit,census,assessment_type,hospital_tracker,bed_setup,drug_quote,global_adt', 'export kind order');
 const storedKeys: readonly string[] = [...UA_CORTEX_CONTEXTS, ...UA_DASHBOARD_IDS, ...UA_EXPORT_KINDS];
 equal([UA_UNSPECIFIED, UA_OTHER, UA_UNNAMED_REPORT].some((sentinel) => storedKeys.includes(sentinel)), false, 'sentinels never collide with a key');
