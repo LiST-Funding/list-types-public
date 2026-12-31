@@ -8,6 +8,10 @@ import {
   UA_CORTEX_CONTEXTS,
   UA_DASHBOARD_HEADER,
   UA_DASHBOARD_IDS,
+  UA_APP_DEVICES,
+  UA_ESIGN_OUTCOMES,
+  UA_PUSH_FAILURE_REASONS,
+  UA_PUSH_TYPES,
   UA_EXPORT_KINDS,
   UA_LIVE_ONLY_METRICS,
   UA_METRICS,
@@ -23,10 +27,17 @@ import {
   UaCortexContext,
   UaDashboardId,
   UaErrorWire,
+  UaAppDevice,
+  UaAppReportWire,
+  UaAppWire,
+  UaEsignOutcome,
+  UaEsignWire,
   UaExportKind,
   UaLiveOnlyMetric,
   UaMetric,
   UaPeriod,
+  UaPushFailureReason,
+  UaPushType,
   UaRequestWire,
   UaResponseWire,
   UaSeriesPairWire,
@@ -57,7 +68,16 @@ assertType<Equal<Exclude<UaMetric, UaAddedMetric>,
 assertType<Equal<UaExportKind,
   'kpi' | 'trends' | 'referrals_summary' | 'referral_conversions' | 'adt' | 'average_los' | 'triple_check' | 'uda_audit' | 'census'
   | 'assessment_type' | 'hospital_tracker' | 'bed_setup' | 'drug_quote' | 'global_adt'>>();
-assertType<Equal<UaCardId, UaMetric | 'activeDays'>>();
+assertType<Equal<UaCardId, UaMetric | 'activeDays' | 'esignRequests' | 'appInstalls' | 'appNotifications'>>();
+assertType<Equal<UaEsignOutcome, 'sent' | 'notDelivered' | 'cancelled' | 'notSent'>>();
+assertType<Equal<UaResponseWire['esign'], UaEsignWire | undefined>>();
+assertType<Equal<UaResponseWire['esignUnavailable'], true | undefined>>();
+assertType<Equal<Extract<UaMetric, 'esignRequests'>, never>>();
+assertType<Equal<UaResponseWire['app'], UaAppWire | undefined>>();
+assertType<Equal<UaResponseWire['appUnavailable'], true | undefined>>();
+assertType<Equal<keyof UaAppWire['installsByDay'], UaAppDevice>>();
+assertType<Equal<keyof UaAppWire['pushOnByType'], UaPushType>>();
+assertType<Equal<keyof UaAppWire['pushFailedUsersByReason'], UaPushFailureReason>>();
 assertType<Equal<UaResponseWire['hiddenCards'], readonly UaCardId[] | undefined>>();
 assertType<Equal<RegionUiSettings['userAnalyticsHiddenCards'], readonly UaCardId[] | undefined>>();
 assertType<Equal<typeof UA_UNSPECIFIED, 'unspecified'>>();
@@ -103,9 +123,49 @@ export const badGroup: UaRequestWire = { period: '7d', roleGroups: ['other'] };
 export const badPeriod: UaRequestWire = { period: '90d' };
 // @ts-expect-error error code is a closed literal
 export const badCode: UaErrorWire = { error: 'x', code: 'forbidden' };
+export const esignBlock: UaEsignWire = {
+  byDay: { sent: [2, 0], notDelivered: [1, 0], cancelled: [0, 1], notSent: [0, 0] },
+  totals: { sent: 2, notDelivered: 1, cancelled: 1, notSent: 0, created: 4, signed: 1 },
+  byCreator: { 'any-user-id': 4 },
+};
+// @ts-expect-error every outcome has its per-day array
+export const missingOutcome: UaEsignWire['byDay'] = { sent: [], notDelivered: [], cancelled: [] };
+// @ts-expect-error signed and created are part of the totals
+export const missingTotals: UaEsignWire['totals'] = { sent: 0, notDelivered: 0, cancelled: 0, notSent: 0 };
+// @ts-expect-error totals keys are closed
+export const unknownTotal: UaEsignWire['totals'] = { sent: 0, notDelivered: 0, cancelled: 0, notSent: 0, created: 0, signed: 0, expired: 0 };
+export const timedOutEsign: Pick<UaResponseWire, 'esign' | 'esignUnavailable'> = { esignUnavailable: true };
+// @ts-expect-error a creator can be missing
+export const creatorCount = (esign: UaEsignWire): number => esign.byCreator['any-user-id'];
+
+export const appBlock: UaAppWire = {
+  installsByDay: { iphone: [1], ipad: [0], android: [0], other_mobile: [0], mac: [0], windows: [0], other_computer: [0] },
+  installsByUser: { 'any-user-id': 1 },
+  installedUsers: 1,
+  pushOnUsers: 1,
+  pushOnByType: { newReferral: 1, newMessageFromHospital: 0, newMessageFromClient: 0, unhandledReferralAlert: 0, notifyOnComment: 0, notifyOnStatusChange: 0 },
+  pushTypesByUser: { 'any-user-id': 1 },
+  pushFailedUsersByReason: { blocked: 0, unsupported: 0, timeout: 0, not_saved: 0 },
+};
+export const failedApp: Pick<UaResponseWire, 'app' | 'appUnavailable'> = { appUnavailable: true };
+// @ts-expect-error a user with no install is absent from the map
+export const userInstalls = (app: UaAppWire): number => app.installsByUser['any-user-id'];
+// @ts-expect-error a user with no push type on is absent from the map
+export const userPushTypes = (app: UaAppWire): number => app.pushTypesByUser['any-user-id'];
+
+export const installReport: UaAppReportWire = { kind: 'install', device: 'iphone' };
+export const failureReport: UaAppReportWire = { kind: 'push_enable_failed', device: 'windows', reason: 'blocked' };
+// @ts-expect-error a failure names its reason
+export const failureWithoutReason: UaAppReportWire = { kind: 'push_enable_failed', device: 'windows' };
+// @ts-expect-error an install has no reason
+export const installWithReason: UaAppReportWire = { kind: 'install', device: 'iphone', reason: 'blocked' };
 export const frozenPair = (pair: UaSeriesPairWire): void => {
   // @ts-expect-error wire arrays are readonly
   pair.current.push(1);
+};
+export const frozenEsign = (esign: UaEsignWire): void => {
+  // @ts-expect-error per-day outcome arrays are readonly
+  esign.byDay.sent.push(1);
 };
 
 let failures = 0;
@@ -127,12 +187,16 @@ equal(uaActivityBucketOf(2, 3), 'low', 'below threshold');
 equal(uaActivityBucketOf(3, 3), 'active', 'at threshold');
 
 equal(UA_METRICS.join(','), 'logins,pccPushes,referralResponses,eligibilityChecks,cortexQuestions,messages,notifications,dashboardViews,referralOpens,reportRuns,reportExports,dischargePlanUpdates,pdpmCaseOpens', 'metric order');
-equal(UA_CARDS.join(','), 'logins,activeDays,referralOpens,pccPushes,referralResponses,eligibilityChecks,cortexQuestions,messages,notifications,dashboardViews,reportRuns,reportExports,dischargePlanUpdates,pdpmCaseOpens', 'card order');
+equal(UA_CARDS.join(','), 'logins,activeDays,referralOpens,pccPushes,referralResponses,eligibilityChecks,cortexQuestions,messages,notifications,dashboardViews,reportRuns,reportExports,dischargePlanUpdates,pdpmCaseOpens,esignRequests,appInstalls,appNotifications', 'card order');
 equal(new Set(UA_CARDS).size, UA_CARDS.length, 'card ids are distinct');
 equal(UA_ADDED_METRICS.join(','), 'reportRuns,reportExports,dischargePlanUpdates,pdpmCaseOpens', 'metrics an older server omits');
 equal(UA_COLLECTING_SINCE_METRICS.join(','), 'logins,cortexQuestions,notifications,dashboardViews', 'collectingSince metrics are frozen');
 equal(UA_CORTEX_CONTEXTS.join(','), 'referral,pdpm,pre_auth,report_builder', 'cortex context order');
 equal(UA_DASHBOARD_IDS.join(','), 'manager,kpi,complai,mds,corporate_overview,bed_board,trends,kpi_reports', 'dashboard order');
+equal(UA_ESIGN_OUTCOMES.join(','), 'sent,notDelivered,cancelled,notSent', 'e-sign outcome order');
+equal(UA_APP_DEVICES.join(','), 'iphone,ipad,android,other_mobile,mac,windows,other_computer', 'app device order');
+equal(UA_PUSH_FAILURE_REASONS.join(','), 'blocked,unsupported,timeout,not_saved', 'push failure reason order');
+equal(UA_PUSH_TYPES.join(','), 'newReferral,newMessageFromHospital,newMessageFromClient,unhandledReferralAlert,notifyOnComment,notifyOnStatusChange', 'push type order');
 equal(UA_EXPORT_KINDS.join(','), 'kpi,trends,referrals_summary,referral_conversions,adt,average_los,triple_check,uda_audit,census,assessment_type,hospital_tracker,bed_setup,drug_quote,global_adt', 'export kind order');
 const storedKeys: readonly string[] = [...UA_CORTEX_CONTEXTS, ...UA_DASHBOARD_IDS, ...UA_EXPORT_KINDS];
 equal([UA_UNSPECIFIED, UA_OTHER, UA_UNNAMED_REPORT].some((sentinel) => storedKeys.includes(sentinel)), false, 'sentinels never collide with a key');
